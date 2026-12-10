@@ -1,0 +1,3 @@
+node_modules/
+SERVER_DATA/
+.env

@@ -1,0 +1,1790 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Hyperion Orbit</title>
+  <script type="module" src="./SRC/I18N/I18N.js"></script>
+  <link rel="icon" type="image/png" href="ASSETS/UI/LOGO_MINI.png" />
+    <script>
+    document.documentElement.classList.add("orbitBooting");
+    // Le clic droit agit comme un clic gauche dans toute l'interface.
+    // La capture prioritaire neutralise aussi les anciens menus contextuels.
+    document.addEventListener("contextmenu", function (event) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      var target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+      if (target.closest("#game")) {
+        try { window.__ORBIT_RIGHT_CLICK_AS_LEFT__?.(event.clientX, event.clientY); } catch (e) {}
+        return;
+      }
+      if (target.closest("#minimap")) return;
+      var activator = target.closest("button, a, input, select, textarea, label, summary, [role='button']") || target;
+      queueMicrotask(function () {
+        try { if (typeof activator.click === "function") activator.click(); } catch (e) {}
+      });
+    }, true);
+    // Fenêtre de départ à chaque refresh : pas de bypass session (la classe
+    // orbitSessionReady n'est plus posée, l'overlay reste visible avec DÉPART).
+    </script>
+  <link rel="stylesheet" href="style.css?v=forge-10" />
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="phoneControls" hidden role="group" aria-label="Commandes téléphone">
+  <button class="phoneJoystick phoneJoystickMove" data-phone-stick="move" type="button" aria-label="Joystick de déplacement" tabindex="-1">
+    <span class="phoneJoystickKnob" aria-hidden="true"></span><span class="phoneJoystickLabel">Déplacement</span>
+  </button>
+  <button class="phoneJoystick phoneJoystickAim" data-phone-stick="aim" type="button" aria-label="Joystick de visée et de tir" tabindex="-1">
+    <span class="phoneAimRing phoneAimRingOne" aria-hidden="true"></span>
+    <span class="phoneAimRing phoneAimRingTwo" aria-hidden="true"></span>
+    <span class="phoneJoystickKnob" aria-hidden="true"></span><span class="phoneJoystickLabel">Sélection / attaque</span>
+  </button>
+  <div class="phoneJoystick phoneJoystickQuick" data-phone-stick="quick" data-quick-slot="Aucune munition laser sélectionnée" role="button" aria-label="Sélecteur des barres rapides" tabindex="-1">
+    <span class="phoneAimRing phoneAimRingOne" aria-hidden="true"></span>
+    <span class="phoneAimRing phoneAimRingTwo" aria-hidden="true"></span>
+    <span class="phoneQuickItems" aria-hidden="true"></span>
+    <span class="phoneJoystickKnob" aria-hidden="true"></span><span class="phoneJoystickLabel">Barres 1 / 2</span>
+  </div>
+  <div class="phoneActionLauncher" aria-label="Actions rapides">
+    <button type="button" data-phone-action-category="ammo">X1</button>
+    <button type="button" data-phone-action-category="ammo2">Mun 2</button>
+    <button type="button" data-phone-action-category="skills">Extras</button>
+    <button type="button" data-phone-action-category="skills2">Extra 2</button>
+    <button type="button" data-phone-action-category="skills3">Extra 3</button>
+    <button type="button" data-phone-action-category="rockets">Roquettes</button>
+    <button type="button" data-phone-action-category="rockets2">Roquettes 2</button>
+    <button type="button" data-phone-action-category="launchers">Lance-roquettes</button>
+    <button type="button" data-phone-action-category="launchers2">Lance-R 2</button>
+    <button type="button" data-phone-action-category="formations">Formations</button>
+    <button type="button" data-phone-action-category="formations2">Formations 2</button>
+    <button type="button" data-phone-action-category="tech">Techs</button>
+    <button type="button" data-phone-action-category="tech2">Tech 2</button>
+    <button type="button" data-phone-action-category="abilities">Aptitudes</button>
+  </div>
+  <div class="phoneActionTray" hidden aria-label="Choix rapide"></div>
+  <div class="phoneLayoutActions">
+    <button id="phoneJoystickLayoutBtn" class="phoneJoystickLayoutBtn" type="button">Déplacer</button>
+    <button id="phoneActionAddBtn" class="phoneActionAddBtn" type="button" title="Ajouter un bouton d'action" aria-label="Ajouter un bouton d'action"><svg viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="#eaffff" stroke-width="2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></g></svg></button>
+  </div>
+  <label class="phoneJoystickSizeControl" data-phone-size="move" aria-label="Taille du joystick de déplacement"><input type="range" min="60" max="160" step="5" value="100" /></label>
+  <label class="phoneJoystickSizeControl" data-phone-size="aim" aria-label="Taille du joystick de visée"><input type="range" min="60" max="160" step="5" value="100" /></label>
+  <label class="phoneJoystickSizeControl" data-phone-size="quick" aria-label="Taille du joystick de raccourcis"><input type="range" min="60" max="160" step="5" value="100" /></label>
+  <button id="phoneJoystickResetBtn" class="phoneJoystickResetBtn" type="button">Réinitialiser les joysticks</button>
+</div>
+<div id="orbitNotifications" class="orbitNotifications" aria-live="polite"></div>
+
+<div id="loadingOverlay" class="loadingOverlay" role="dialog" aria-modal="true" aria-labelledby="loadingTitle">
+  <img class="loadingLogo" src="ASSETS/UI/LOGO.png" alt="Hyperion Orbit" draggable="false" onload="this.classList.add('isLoaded')" onerror="this.classList.add('isLoaded')" />
+  <div class="loadingBottom">
+    <div class="loadingPanel">
+      <h1 id="loadingTitle">Chargement du jeu</h1>
+      <p id="loadingStatus" class="loadingHint" aria-live="polite">Préparation du secteur…</p>
+      <!-- La barre se remplit avec le pourcentage, puis DÉPART la recouvre. -->
+      <div class="loadingGauge">
+        <div class="loadingTrack" role="progressbar" aria-labelledby="loadingTitle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <i id="loadingFill"></i>
+          <strong id="loadingPercent">0 %</strong>
+        </div>
+        <button id="loadingStartBtn" class="loadingStartBtn" type="button" disabled>DÉPART</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  // Hiver : memes bornes que NPC_WINTER.js, 02/11 00h01 -> 31/01 23h59 (heure de Paris).
+  // Halloween : memes bornes que NPC_HALLOWEEN.js, 16/10 23h59 -> 01/11 23h59 (heure de Paris).
+  try {
+    var paris = {};
+    new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date())
+      .forEach(function (part) { paris[part.type] = Number(part.value); });
+    var stamp = paris.month * 1000000 + paris.day * 10000 + paris.hour * 100 + paris.minute;
+    if (stamp >= 11020001 || stamp <= 1312359) {
+      var winterOverlay = document.getElementById("loadingOverlay");
+      if (winterOverlay) winterOverlay.classList.add("winter");
+      var winterPre = new Image();
+      winterPre.src = "ASSETS/UI/LOADING_SCREEN_WINTER.webp";
+      // Calendrier de l'Avent (1-24 déc.) : logo en haut dès la 1re image,
+      // le calendrier est dessiné aussitôt par UI/UI_ADVENT.js (ci-dessous).
+      if (paris.month === 12 && paris.day >= 1 && paris.day <= 24 && winterOverlay) winterOverlay.classList.add("hasAdvent");
+    } else if (stamp >= 10162359 && stamp <= 11012359) {
+      var overlay = document.getElementById("loadingOverlay");
+      if (overlay) overlay.classList.add("halloween");
+      var pre = new Image();
+      pre.src = "ASSETS/UI/LOADING_SCREEN_HALLOWEEN.png";
+    }
+  } catch (e) {}
+})();
+</script>
+<!-- Calendrier de l'Avent : module léger chargé tout de suite (même instance que celle du moteur). -->
+<script type="module" src="./UI/UI_ADVENT.js"></script>
+
+<div id="linkOverlay" class="linkOverlay" role="alertdialog" aria-live="assertive" style="display:none;">
+  <div class="linkBox">
+    <img class="linkLogo" src="ASSETS/UI/LOGO.png" alt="Hyperion Orbit" draggable="false" />
+    <h2>Connexion perdue</h2>
+    <p data-link-label>Reconnexion…</p>
+    <div class="linkSpin" aria-hidden="true"></div>
+  </div>
+</div>
+
+<div id="kickOverlay" class="linkOverlay" role="alertdialog" aria-live="assertive" style="display:none;">
+  <div class="linkBox">
+    <img class="linkLogo" src="ASSETS/UI/LOGO.png" alt="Hyperion Orbit" draggable="false" />
+    <h2 class="kickTitle" data-kick-title>Exclu par l'administrateur</h2>
+    <p data-kick-reason>Comportement inapproprié.</p>
+    <button id="kickReloadBtn" class="kickReloadBtn" type="button" onclick="location.reload()">Se reconnecter</button>
+  </div>
+</div>
+
+<dialog id="speedGuardOverlay" class="linkOverlay speedGuardOverlay" role="alertdialog" aria-modal="true" aria-labelledby="speedGuardTitle" aria-describedby="speedGuardMessage" tabindex="-1" style="display:none;">
+  <div class="linkBox speedGuardBox">
+    <h2 id="speedGuardTitle">Partie suspendue</h2>
+    <p id="speedGuardMessage">L’utilisation d’un logiciel de modification de mémoire ou de vitesse est interdite.</p>
+    <p>Un rythme anormal a été détecté. Désactive toute accélération et ferme l’outil concerné.</p>
+    <p class="speedGuardStatus" role="status">Vérification du rythme… Le jeu se rechargera automatiquement après le retour à la normale.</p>
+    <div class="linkSpin" aria-hidden="true"></div>
+  </div>
+</dialog>
+
+<div id="gameWindowDock">
+  <div class="sessionDockMenu">
+    <button id="btnSessionMenu" class="gameDockIcon logoutDockIcon" type="button" title="Session" aria-label="Menu de session" aria-expanded="false" data-docklabel="Session">Session</button>
+    <div id="sessionMenu" class="sessionMenu" role="menu">
+      <button id="btnLogout" type="button" role="menuitem">Déconnexion</button>
+      <button id="btnRestartGame" type="button" role="menuitem">Redémarrer</button>
+      <button id="btnFullscreen" type="button" role="menuitem">Plein écran</button>
+    </div>
+  </div>
+  <button id="btnCollapseHub" class="gameDockIcon" type="button" title="Réduire / Restaurer" aria-label="Réduire / Restaurer les fenêtres" data-docklabel="Réduire / Restaurer">Réduire / Restaurer</button>
+  <button id="btnSettingsHub" class="gameDockIcon" data-window-id="settingsWindow" type="button" title="Paramètres" aria-label="Paramètres" data-docklabel="Paramètres">Paramètres</button>
+  <button id="btnHangarHub" class="gameDockIcon hangarDockIcon" data-window-id="hangarWindow" type="button" title="Hangars" aria-label="Hangars" data-docklabel="Hangars">Hangars</button>
+  <button id="btnShopHub" class="gameDockIcon shopDockIcon" data-window-id="shopWindow" type="button" title="Boutique" aria-label="Boutique" data-docklabel="Boutique">Boutique</button>
+  <button id="btnModuleHub" class="gameDockIcon" data-window-id="moduleWindow" type="button" title="Modules" aria-label="Modules" data-docklabel="Modules">Modules</button>
+  <button id="btnUpgradeHub" class="gameDockIcon" data-window-id="upgradeWindow" type="button" title="Amélioration" aria-label="Amélioration" data-docklabel="Amélioration">Amélioration</button>
+  <button id="btnRefineryHub" class="gameDockIcon" data-window-id="refineryWindow" type="button" title="Raffinage" aria-label="Raffinage" data-docklabel="Raffinage">Raffinage</button>
+  <button id="btnSkylabHub" class="gameDockIcon" data-window-id="skylabWindow" type="button" title="Skylab" aria-label="Skylab" data-docklabel="Skylab">Skylab</button>
+  <button id="btnAuctionHub" class="gameDockIcon" data-window-id="auctionWindow" type="button" title="Enchères" aria-label="Enchères" data-docklabel="Enchères">Enchères</button>
+  <button id="btnPilotHub" class="gameDockIcon" data-window-id="pilotWindow" type="button" title="Arbre des compétences" aria-label="Arbre des compétences" data-docklabel="Arbre des compétences">Arbre des compétences</button>
+  <button id="btnBotHub" class="gameDockIcon" data-window-id="botWindow" type="button" title="Bot" aria-label="Bot" data-docklabel="Bot">Bot</button>
+  <button id="btnWikiHub" class="gameDockIcon" data-window-id="wikiWindow" type="button" title="Wiki / Aide" aria-label="Wiki / Aide" data-docklabel="Wiki / Aide">Wiki / Aide</button>
+  <button id="btnTdmHub" class="gameDockIcon" data-window-id="tdmWindow" type="button" title="Inventaire" aria-label="Inventaire" data-docklabel="Inventaire">Inventaire</button>
+  <button id="btnTitleHub" class="gameDockIcon" data-window-id="titleWindow" type="button" title="Titres" aria-label="Titres" data-docklabel="Titres">Titres</button>
+  <button id="btnPassHub" class="gameDockIcon" data-window-id="passWindow" type="button" title="Passe de combat" aria-label="Passe de combat" data-docklabel="Passe de combat">Passe de combat</button>
+</div>
+  
+
+  <!-- Ship selection overlay -->
+  <div id="skinOverlay" class="overlay" style="display:none;">
+    <div class="modal">
+      <h2>Choisis ton vaisseau</h2>
+      <p>Sélectionne un pack “SHIP/SHIP_SPRITES/...”.</p>
+      <div id="skinGrid" class="grid"></div>
+      <div class="modalRow">
+        <button class="secondaryBtn" id="randomSkinBtn">Aléatoire</button>
+        <button class="primaryBtn" id="startBtn" disabled>Jouer</button>
+      </div>
+    </div>
+  </div>
+
+    <!-- BOX 2 : Économie / progression (toujours) -->
+
+<div id="refineryWindow" class="panel refineryPanel">
+  <div class="refineryBody">
+    <div id="refineryStock" class="refineryStock"></div>
+    <div id="refineryRecipes" class="refineryRecipes"></div>
+    <div class="refineryFooter">
+      <label class="refineryAuto"><input id="refineryAutoUpgrades" type="checkbox"><span>Raffinage auto des équipements</span></label>
+      <label class="refineryAuto"><input id="refineryAuto" type="checkbox"><span>Auto-raffinage</span></label>
+      <button id="refineryAllBtn" type="button" data-refinery-all>Tout raffiner</button>
+    </div>
+    <hr class="refinerySeparator">
+    <div id="refineryUpgrades" class="refineryUpgrades"></div>
+    <div id="upgAmountDialog" class="upgAmountDialog" hidden>
+      <div class="upgAmountHead"><img id="upgAmountIcon" alt=""><b id="upgAmountTitle">Charger</b></div>
+      <div id="upgAmountBtns" class="upgAmountBtns"></div>
+      <div class="upgAmountPreview" id="upgAmountPreview"></div>
+      <div class="upgAmountActions">
+        <button id="upgAmountCancel" type="button">ANNULER</button>
+        <button id="upgAmountOk" type="button">VALIDER</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="skylabWindow" class="panel skylabPanel">
+  <div class="skylabBody">
+    <div id="skylabTopBar" class="skylabTopBar"></div>
+    <div class="skylabMain">
+      <div id="skylabMap" class="skylabMap"><div id="skylabPopup" class="skylabPopup" hidden></div></div>
+    </div>
+  </div>
+</div>
+
+<div id="auctionWindow" class="panel auctionPanel">
+  <div class="auctionBody">
+    <div class="auctionHead"><span id="auctionCredits" class="auctionCredits"></span><small>Enchères fixes · mise de départ −70 %</small><span id="auctionTimer" class="auctionTimer">—</span></div>
+    <nav class="auctionTabs">
+      <button class="auctionTab active" data-auction-tab="live" type="button">Enchères actuelles</button>
+      <button class="auctionTab" data-auction-tab="history" type="button">Dernières enchères</button>
+    </nav>
+    <section class="auctionPage active" data-auction-page="live">
+      <div id="auctionList" class="auctionList"></div>
+    </section>
+    <section class="auctionPage" data-auction-page="history">
+      <div id="auctionHistory" class="auctionHistory"></div>
+    </section>
+  </div>
+</div>
+
+<div id="pilotWindow" class="panel pilotPanel">
+  <div class="pilotBody">
+    <div class="pilotHead">
+      <div class="pilotStatus"><span id="pilotPoints" class="pilotPoints"></span><span class="pilotSep">-</span><span id="pilotAvail" class="pilotAvail"></span><span class="pilotSep">-</span><span id="pilotLeft" class="pilotLeft"></span><span class="pilotSep">-</span><span id="pilotDisks" class="pilotDisks"></span></div>
+      <span class="pilotHeadBtns">
+        <button id="pilotExchange" type="button" title="Échanger des disques contre 1 point pilote">Échanger</button>
+        <button id="pilotReset" type="button" title="Réinitialiser l'arbre (points conservés)">Reset</button>
+      </span>
+    </div>
+    <div id="pilotPanels" class="pilotPanels"></div>
+    <div id="pilotDetail" class="pilotDetail"></div>
+  </div>
+</div>
+
+<div id="oreTradeWindow" class="panel oreTradePanel interactive">
+  <div class="oreTradeBody">
+    <div id="otPalladiumRow" class="refineryRow"><span class="refineryOre"><img src="/ASSETS/ORES/PALLADIUM.png" alt="Palladium" loading="lazy"><b id="otPalladium">0</b></span><span class="oreTradeGain" id="otPalladiumGain">x10 = 0 énergie</span><button id="otExchangeBtn" type="button" data-ore-exchange>Échanger</button></div>
+    <div id="otRows" class="oreTradeRows"></div>
+  </div>
+</div>
+
+<div id="stationWindow" class="panel stationPanel">
+  <div class="stationBody">
+    <section class="stationArenaCard">
+      <div id="stationArena" class="stationArena"></div>
+      <div id="stationDeflect" class="stationDeflect" style="display:none"></div>
+      <button id="stationBuildBtn" class="stationBuildBtn" type="button" hidden>Construire</button>
+    </section>
+    <aside class="stationSide">
+      <h4>Modules en stock</h4>
+      <div id="stationRows" class="stationRows"></div>
+    </aside>
+    <div class="stationFooter">
+      <div class="stationSep"></div>
+      <div id="stationClans" class="stationClans"></div>
+    </div>
+  </div>
+  <div id="stationMessage" class="stationMessage" aria-live="polite"></div>
+</div>
+
+<div id="craftingWindow" class="panel assemblyPanel">
+  <div class="assemblyBody">
+    <div class="assemblyStripCard">
+      <div id="craftingRecipes" class="assemblyStrip" role="listbox" aria-label="Recettes"></div>
+    </div>
+    <section id="craftingDetail" class="assemblyDetail" aria-live="polite"></section>
+    <div class="assemblyFooter">
+      <label class="assemblyQty" for="craftingQuantity"><span>Quantité</span>
+        <select id="craftingQuantity"><option value="1">×1</option><option value="5">×5</option><option value="10">×10</option><option value="50">×50</option><option value="100">×100</option></select>
+      </label>
+      <button id="craftingBuildBtn" class="assemblyBuildBtn" type="button">Assembler</button>
+    </div>
+    <div id="craftingMessage" class="assemblyMessage" aria-live="polite"></div>
+  </div>
+</div>
+
+<div id="boxMeta" class="panel">
+  <div class="row"><span class="k">Crédits</span><span class="v" id="credits">0</span></div>
+  <div class="row"><span class="k">Expérience</span><span class="v" id="xpTxt">0</span></div>
+  <div class="row"><span class="k">Honneur</span><span class="v" id="honorTxt">0</span></div>
+  <div class="row"><span class="k">PDG</span><span class="v" id="rankPtsTxt">0</span></div>
+  <div class="row"><span class="k">Niveau</span><span class="v" id="lvlTxt">1</span></div>
+  <div class="row"><span class="k">ID</span><span class="v" id="playerIdTxt">—</span></div>
+  <div class="row"><span class="k">Temps</span><span class="v" id="playtimeTxt">0s</span></div>
+  <div class="row"><span class="k">Inscription</span><span class="v" id="regDateTxt">—</span></div>
+</div>
+
+    <!-- BOX 3 : HP / Shield (toujours) -->
+    <div id="boxVitals" class="panel">
+      <div class="barWrap vitalsMeters">
+        <div class="vitalsMeter">
+          <div class="vitalsMeterTop"><span class="vitalsMeterLabel is-hp">Coque</span><span class="barValue" id="hpTxt">0 / 0</span></div>
+          <div class="bar hp slim"><i id="hpBar"></i></div>
+        </div>
+        <div class="vitalsMeter">
+          <div class="vitalsMeterTop"><span class="vitalsMeterLabel is-sh">Bouclier</span><span class="barValue" id="shTxt">0 / 0</span></div>
+          <div class="bar sh slim"><i id="shBar"></i></div>
+        </div>
+        <div class="vitalsMeter">
+          <div class="vitalsMeterTop"><span class="vitalsMeterLabel is-cargo">Soute</span><span class="barValue" id="cargoTxt">0 / 3000</span></div>
+          <div class="bar cargo slim"><i id="cargoBar"></i></div>
+        </div>
+        <div class="vitalsControls">
+          <div class="row"><span class="k">Vitesse</span><span class="v" id="spdTxt">0</span></div>
+          <div class="row configRow">
+            <span class="k">Configuration</span>
+            <span class="v configSwitch">
+              <small id="cfgCooldownTxt"></small>
+              <button id="cfgToggleBtn" class="cfgBtn active">1</button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="fpsOverlay" aria-live="off"><span id="versionTxt" class="versionTxt">BETA PRIVEE v0.1</span><span class="fpsSep">·</span>PING&nbsp;: <span id="pingTxt">—</span>&nbsp;ms<span class="fpsSep">·</span>FPS&nbsp;: <span id="fpsTxt">—</span></div>
+
+    <div id="minimap" class="panel interactive">
+      <div id="miniHeader" class="miniHeader">
+        <span id="miniMapName">Map : —</span>
+        <span id="miniPos">Pos : —</span>
+      </div>
+      <div id="miniZoomBar" class="miniZoomBar" aria-label="Taille de la mini-carte">
+        <div class="miniZoomActions">
+          <button id="miniGridBtn" class="gameWinMinBtn miniZoomBtn miniGridBtn" type="button" aria-label="Afficher le quadrillage" title="Quadrillage" aria-pressed="false"></button>
+          <button id="miniZoomOut" class="gameWinMinBtn miniZoomBtn" type="button" aria-label="Diminuer la mini-carte" title="Diminuer">−</button>
+          <button id="miniZoomIn" class="gameWinMinBtn miniZoomBtn" type="button" aria-label="Agrandir la mini-carte" title="Agrandir">+</button>
+        </div>
+      </div>
+      <canvas id="miniCanvas" width="300" height="205"></canvas>
+    </div>
+
+    <div id="settingsWindow" class="panel gameSettingsPanel">
+      <div class="settingsBody">
+        <nav class="settingsTabs">
+          <div class="settingsTabRow">
+            <button class="settingsTab active" data-settings-tab="general" type="button"><span>Général</span></button>
+            <button class="settingsTab" data-settings-tab="controls" type="button"><span>Commandes</span></button>
+            <button class="settingsTab" data-settings-tab="sound" type="button"><span>Audio</span></button>
+            <button class="settingsTab" data-settings-tab="account" type="button"><span>Compte</span></button>
+          </div>
+        </nav>
+        <section class="settingsPage active" data-settings-page="general">
+          <div class="settingsCardGrid settingsCardGridTwo">
+            <div class="settingsCol">
+            <article class="settingsCard">
+              <div class="settingsSectionSub">Disposition</div>
+              <div class="settingsPlainRow settingsZoomRow"><span><b>Zoom du jeu</b></span><div class="settingsZoomCtl" role="group" aria-label="Zoom du jeu"><button id="optZoomOut" class="settingsZoomBtn" type="button" aria-label="Dézoomer" title="Dézoomer">−</button><span id="optZoomValue" class="settingsZoomValue" aria-live="polite">100 %</span><button id="optZoomIn" class="settingsZoomBtn" type="button" aria-label="Zoomer" title="Zoomer">+</button></div></div>
+              <button id="btnResetWindows" class="settingsResetBtn" type="button">Réinitialiser les fenêtres</button>
+              <button id="btnResetDock" class="settingsResetBtn" type="button">Réinitialiser le dock</button>
+              <button id="btnResetPhoneJoysticks" class="settingsResetBtn phoneOnlySettingsBtn" type="button">Réinitialiser les joysticks</button>
+              <button id="btnResetAllSettings" class="settingsResetBtn settingsDangerBtn" type="button">Restaurer tous les paramètres</button>
+            </article>
+            <article class="settingsCard">
+              <div class="settingsSectionSub">Démarrage</div>
+              <label class="settingsCheck" for="optAutoStart"><input id="optAutoStart" type="checkbox" /><span><b>Démarrage automatique</b><small>Lance directement la partie après le chargement.</small></span></label>
+            </article>
+            <article class="settingsCard">
+              <div class="settingsSectionSub">Combat</div>
+              <label class="settingsCheck" for="optDoubleClickAttack"><input id="optDoubleClickAttack" type="checkbox" /><span><b>Attaque au double-clic</b><small>Double-cliquer un NPC verrouille et tire.</small></span></label>
+              <label class="settingsCheck" for="optPhoneMode"><input id="optPhoneMode" type="checkbox" /><span><b>Mode de Jeu pour Téléphone</b><small>Joystick gauche : déplacement. Joystick droit : viser puis relâcher pour activer ou arrêter le tir.</small></span></label>
+            </article>
+            <article class="settingsCard">
+              <div class="settingsSectionSub">Langue</div>
+              <div class="settingsPlainRow"><span><b>Langue du jeu</b></span><select id="optLang"><option value="fr" selected>Français</option></select></div>
+            </article>
+            </div>
+            <div class="settingsCol settingsColScroll">
+              <div class="settingsSectionSub">Affichage &amp; Performances</div>
+              <div class="settingsOptionGrid">
+                <label class="settingsPlainRow" for="optFpsLimit"><span><b>FPS maximum</b></span><select id="optFpsLimit"><option value="30">30 FPS</option><option value="60">60 FPS</option><option value="90">90 FPS</option><option value="120">120 FPS</option><option value="144">144 FPS</option><option value="240">240 FPS</option><option value="360">360 FPS</option><option value="0">Auto (écran)</option></select></label>
+                <label class="settingsPlainRow" for="optGfxQuality"><span><b>Qualité graphique</b></span><select id="optGfxQuality"><option value="off">Désactivé</option><option value="low">Basse</option><option value="low-med">Basse (densité moyenne)</option><option value="low-high">Basse (densité haute)</option><option value="med-low">Moyenne (densité basse)</option><option value="med">Moyenne</option><option value="med-high">Moyenne (densité haute)</option><option value="high-low">Haute (densité basse)</option><option value="high-med">Haute (densité moyenne)</option><option value="high">Haute</option><option value="custom">Personnalisé</option></select></label>
+                <label class="settingsPlainRow" for="optBackgroundRefresh"><span><b>Actualisation en arrière-plan</b></span><select id="optBackgroundRefresh"><option value="enabled">Activée</option><option value="disabled">Désactivée</option></select></label>
+                <label class="settingsCheck" for="optTextures"><input id="optTextures" type="checkbox" /><span><b>Afficher le fond</b></span><em class="perfTag low">LOW</em></label>
+                <label class="settingsCheck" for="optSmoothRender"><input id="optSmoothRender" type="checkbox" /><span><b>Lissage du rendu graphique</b></span><em class="perfTag low">LOW</em></label>
+                <label class="settingsCheck" for="optMoveMarker"><input id="optMoveMarker" type="checkbox" /><span><b>Afficher le marqueur de déplacement</b></span><em class="perfTag low">LOW</em></label>
+                <label class="settingsCheck" for="optShipEffect"><input id="optShipEffect" type="checkbox" /><span><b>Afficher les effets de vaisseau</b></span><em class="perfTag med">MED</em></label>
+                <label class="settingsCheck" for="optShipSmoke"><input id="optShipSmoke" type="checkbox" /><span><b>Afficher les moteurs et fumées</b></span><em class="perfTag high">HIGH</em></label>
+                <label class="settingsCheck" for="optDrones"><input id="optDrones" type="checkbox" /><span><b>Afficher mes drones</b></span><em class="perfTag low">LOW</em></label>
+                <label class="settingsCheck" for="optRemoteDrones"><input id="optRemoteDrones" type="checkbox" /><span><b>Afficher les drones des autres</b></span><em class="perfTag med">MED</em></label>
+                <label class="settingsCheck" for="optNpcExplosions"><input id="optNpcExplosions" type="checkbox" /><span><b>Afficher les explosions et impacts</b></span><em class="perfTag med">MED</em></label>
+                <label class="settingsCheck" for="optRocketSmoke"><input id="optRocketSmoke" type="checkbox" /><span><b>Afficher les traînées de roquettes</b></span><em class="perfTag med">MED</em></label>
+                <label class="settingsCheck" for="optBoxAnims"><input id="optBoxAnims" type="checkbox" /><span><b>Afficher les animations des box</b></span><em class="perfTag low">LOW</em></label>
+                <label class="settingsCheck" for="optSpeedStars"><input id="optSpeedStars" type="checkbox" /><span><b>Étoiles de vitesse</b></span><em class="perfTag low">LOW</em></label>
+                <label class="settingsCheck" for="optShowBonusBoxes"><input id="optShowBonusBoxes" type="checkbox" /><span><b>Afficher bonus et ressources</b></span><em class="perfTag low">LOW</em></label>
+                <label class="settingsCheck" for="optShowCargoBoxes"><input id="optShowCargoBoxes" type="checkbox" /><span><b>Afficher les cargos</b></span><em class="perfTag low">LOW</em></label>
+                <label class="settingsCheck" for="optShowNpcShots"><input id="optShowNpcShots" type="checkbox" /><span><b>Afficher les tirs des NPC</b></span><em class="perfTag med">MED</em></label>
+                <label class="settingsCheck" for="optShowHalos"><input id="optShowHalos" type="checkbox" /><span><b>Afficher les halos et liens</b></span><em class="perfTag med">MED</em></label>
+                <label class="settingsCheck" for="optShowNpcs"><input id="optShowNpcs" type="checkbox" /><span><b>Afficher les NPC</b></span><em class="perfTag high">HIGH</em></label>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section class="settingsPage" data-settings-page="controls">
+          <div class="settingsKeyColumns">
+            <div class="settingsKeyGroup">
+              <div class="settingsSectionSub">Jeu</div>
+              <button class="keyBindRow" data-bind-action="portal" type="button"><span>Portail / vague suivante</span><kbd data-bind-value="portal">J</kbd></button>
+              <button class="keyBindRow" data-bind-action="switchConfig" type="button"><span>Changer configuration</span><kbd data-bind-value="switchConfig">C</kbd></button>
+              <button class="keyBindRow" data-bind-action="toggleAttack" type="button"><span>Activer / arrêter le tir</span><kbd data-bind-value="toggleAttack">CTRL</kbd></button>
+              <button class="keyBindRow" data-bind-action="fireRocket" type="button"><span>Tirer une roquette</span><kbd data-bind-value="fireRocket">ESPACE</kbd></button>
+              <button class="keyBindRow" data-bind-action="toggleWindows" type="button"><span>Masquer / restaurer les fenêtres</span><kbd data-bind-value="toggleWindows">H</kbd></button>
+              <button class="keyBindRow" data-bind-action="petToggle" type="button"><span>Activation / Désactivation du P.E.T</span><kbd data-bind-value="petToggle">E</kbd></button>
+              <button class="keyBindRow" data-bind-action="petCombat" type="button"><span>Activation du P.E.T + combat</span><kbd data-bind-value="petCombat">R</kbd></button>
+              <button class="keyBindRow" data-bind-action="botToggle" type="button"><span>Start / Stop Bot</span><kbd data-bind-value="botToggle">X</kbd></button>
+            </div>
+
+            <div class="settingsKeyGroup settingsSlotKeyGroup">
+              <div class="settingsSectionSub">Barre rapide</div>
+              <button class="keyBindRow" data-bind-action="toggleDock" type="button"><span>Ouvrir / fermer le menu du dock rapide</span><kbd data-bind-value="toggleDock">TAB</kbd></button>
+              <button class="keyBindRow" data-bind-action="tertiaryToggle" type="button"><span>Ouvrir / fermer la barre d'action rapide</span><kbd data-bind-value="tertiaryToggle">W</kbd></button>
+              <div class="settingsSlotKeyColumns">
+                <div class="settingsSlotKeyCol">
+                  <div class="settingsSectionSub">Barre supérieure</div>
+                  <div class="settingsSlotKeys">
+                    <button class="keyBindRow" data-bind-action="slot1" type="button"><span>Slot 1</span><kbd data-bind-value="slot1">1</kbd></button>
+                    <button class="keyBindRow" data-bind-action="slot2" type="button"><span>Slot 2</span><kbd data-bind-value="slot2">2</kbd></button>
+                    <button class="keyBindRow" data-bind-action="slot3" type="button"><span>Slot 3</span><kbd data-bind-value="slot3">3</kbd></button>
+                    <button class="keyBindRow" data-bind-action="slot4" type="button"><span>Slot 4</span><kbd data-bind-value="slot4">4</kbd></button>
+                    <button class="keyBindRow" data-bind-action="slot5" type="button"><span>Slot 5</span><kbd data-bind-value="slot5">5</kbd></button>
+                    <button class="keyBindRow" data-bind-action="slot6" type="button"><span>Slot 6</span><kbd data-bind-value="slot6">6</kbd></button>
+                    <button class="keyBindRow" data-bind-action="slot7" type="button"><span>Slot 7</span><kbd data-bind-value="slot7">7</kbd></button>
+                    <button class="keyBindRow" data-bind-action="slot8" type="button"><span>Slot 8</span><kbd data-bind-value="slot8">8</kbd></button>
+                    <button class="keyBindRow" data-bind-action="slot9" type="button"><span>Slot 9</span><kbd data-bind-value="slot9">9</kbd></button>
+                    <button class="keyBindRow" data-bind-action="slot10" type="button"><span>Slot 10</span><kbd data-bind-value="slot10">0</kbd></button>
+                  </div>
+                </div>
+                <div class="settingsSlotKeyCol">
+                  <div class="settingsSectionSub">Barre inférieure</div>
+                  <div class="settingsSlotKeys">
+                    <button class="keyBindRow" data-bind-action="slot11" type="button"><span>Slot 11</span><kbd data-bind-value="slot11">F1</kbd></button>
+                    <button class="keyBindRow" data-bind-action="slot12" type="button"><span>Slot 12</span><kbd data-bind-value="slot12">F2</kbd></button>
+                    <button class="keyBindRow" data-bind-action="slot13" type="button"><span>Slot 13</span><kbd data-bind-value="slot13">F3</kbd></button>
+                    <button class="keyBindRow" data-bind-action="slot14" type="button"><span>Slot 14</span><kbd data-bind-value="slot14">F4</kbd></button>
+                    <button class="keyBindRow" data-bind-action="slot15" type="button"><span>Slot 15</span><kbd data-bind-value="slot15">F5</kbd></button>
+                    <button class="keyBindRow" data-bind-action="slot16" type="button"><span>Slot 16</span><kbd data-bind-value="slot16">F6</kbd></button>
+                    <button class="keyBindRow" data-bind-action="slot17" type="button"><span>Slot 17</span><kbd data-bind-value="slot17">F7</kbd></button>
+                    <button class="keyBindRow" data-bind-action="slot18" type="button"><span>Slot 18</span><kbd data-bind-value="slot18">F8</kbd></button>
+                    <button class="keyBindRow" data-bind-action="slot19" type="button"><span>Slot 19</span><kbd data-bind-value="slot19">F9</kbd></button>
+                    <button class="keyBindRow" data-bind-action="slot20" type="button"><span>Slot 20</span><kbd data-bind-value="slot20">F10</kbd></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="settingsPageFooter">
+            <button id="btnResetKeybinds" class="settingsResetBtn" type="button">Réinitialiser les touches</button>
+          </div>
+        </section>
+        <section class="settingsPage" data-settings-page="sound">
+          <article class="settingsCard settingsAudioCard">
+          <div class="settingsAudio settingsSoundControl">
+            <button id="optSound" class="settingsToggle" type="button">Sons généraux : activés</button>
+            <span class="settingsVolumeRow"><input id="optVolume" class="settingsVolumeSlider" type="range" min="0" max="100" step="1" value="5" /><output id="optVolumeValue" class="settingsVolumeValue">5 %</output></span>
+          </div>
+          <div id="sfxList" class="sfxList">
+            <label class="sfxRow" data-music-row="ambiance">
+              <input id="optMusic" type="checkbox" checked title="Activer / couper la musique" />
+              <span class="sfxName">Musique</span>
+              <input id="optMusicVolume" class="settingsVolumeSlider" type="range" min="0" max="100" step="1" value="1" aria-label="Volume Musique" />
+              <output id="optMusicVolumeValue" class="settingsVolumeValue">1 %</output>
+            </label>
+          </div>
+          <button id="btnResetSfx" class="settingsResetBtn" type="button">Réinitialiser les sons</button>
+          </article>
+        </section>
+        <section class="settingsPage" data-settings-page="account">
+          <div class="accountSettingsGrid">
+          <article class="settingsCard accountCard">
+            <div class="settingsCardHead">
+              <div>
+                <b>Pseudo du pilote</b>
+                <small id="accountPseudoStatus">Pseudo actuel</small>
+              </div>
+            </div>
+            <label class="accountField">
+              <span>Nouveau pseudo</span>
+              <input id="accountPseudo" type="text" autocomplete="username" maxlength="32" placeholder="Nouveau pseudo" />
+            </label>
+            <label class="accountField">
+              <span>Mot de passe actuel</span>
+              <input id="pseudoCurrentPassword" type="password" autocomplete="current-password" placeholder="••••••••" />
+            </label>
+            <p id="accountPseudoCooldown" class="accountCooldown" hidden></p>
+            <button id="btnSavePseudo" class="settingsResetBtn" type="button">Changer de pseudo</button>
+          </article>
+
+          <article class="settingsCard accountCard">
+            <div class="settingsCardHead">
+              <div>
+                <b>Pseudo du PET</b>
+                <small id="accountPetPseudoStatus">P.E.T non possédé</small>
+              </div>
+            </div>
+            <label class="accountField">
+              <span>Nouveau pseudo du PET</span>
+              <input id="accountPetPseudo" type="text" autocomplete="off" maxlength="32" placeholder="PET" />
+            </label>
+            <div class="factionChangeCost">
+              <span>Coût du renommage</span>
+              <ul>
+                <li><strong>1 000 000 crédits</strong></li>
+              </ul>
+            </div>
+            <p id="accountPetPseudoCooldown" class="accountCooldown" hidden></p>
+            <button id="btnSavePetPseudo" class="settingsResetBtn" type="button">Changer le pseudo du PET</button>
+          </article>
+
+          <article class="settingsCard accountCard">
+            <div class="settingsCardHead">
+              <div>
+                <b>Adresse email</b>
+                <small id="accountEmailStatus">Aucune adresse liée</small>
+              </div>
+            </div>
+            <label id="accountEmailOldField" class="accountField">
+              <span>Ancienne adresse email</span>
+              <input id="accountEmailOld" type="email" autocomplete="off" inputmode="email" placeholder="Ancienne adresse email" />
+            </label>
+            <label class="accountField">
+              <span>Nouvelle adresse email</span>
+              <input id="accountEmail" type="email" autocomplete="off" inputmode="email" placeholder="Nouvelle adresse email" />
+            </label>
+            <label class="accountField">
+              <span>Mot de passe actuel</span>
+              <input id="emailCurrentPassword" type="password" autocomplete="current-password" placeholder="••••••••" />
+            </label>
+            <p id="accountEmailPending" class="accountCooldown" hidden></p>
+            <button id="btnSaveEmail" class="settingsResetBtn" type="button">Changer d'adresse email</button>
+          </article>
+
+          <article class="settingsCard accountCard accountSecurityCard">
+            <div class="settingsCardHead">
+              <div>
+                <b>Mot de passe</b>
+                <small>Un lien de changement est envoyé à l'adresse du compte</small>
+              </div>
+            </div>
+            <p class="accountCooldown accountNote">Comme pour un mot de passe oublié : tu choisis le nouveau mot de passe depuis le lien reçu, puis tu es déconnecté et dois te reconnecter.</p>
+            <button id="btnChangePassword" class="settingsResetBtn" type="button">Recevoir le lien par email</button>
+          </article>
+
+          <article class="settingsCard accountCard factionAccountCard">
+            <div class="settingsCardHead">
+              <div>
+                <b>Changer de firme</b>
+                <small id="accountFactionStatus">Firme actuelle</small>
+              </div>
+            </div>
+            <label class="accountField">
+              <span>Nouvelle firme</span>
+              <select id="accountFaction"></select>
+            </label>
+            <div class="factionChangeCost">
+              <span>Coût du transfert</span>
+              <ul>
+                <li><strong>50 000 000 crédits</strong></li>
+                <li><strong>50 % de l'honneur actuel</strong></li>
+                <li><strong>Annulation de toutes les quêtes en cours</strong></li>
+              </ul>
+            </div>
+            <button id="btnChangeFaction" class="settingsResetBtn" type="button">Changer de firme</button>
+          </article>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div id="questWindow" class="panel questPanel">
+      <div id="questIntro" class="questIntro"></div>
+      <div id="questTabs" class="questTabs"></div>
+      <div id="questList" class="questList"></div>
+    </div>
+
+    <div id="titleWindow" class="panel titlePanel">
+      <div class="settingsBody">
+        <section class="settingsPage active" data-settings-page="general">
+          <div class="settingsCardGrid">
+            <div class="settingsCol settingsColScroll">
+              <label class="settingsCheck" for="titleShowToggle"><input id="titleShowToggle" type="checkbox" checked /><span><b>Afficher mon titre</b></span></label>
+              <div id="titleStatus" class="titleStatus"></div>
+              <div id="titleList" class="settingsOptionGrid"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div id="passWindow" class="panel passPanel">
+      <div class="passHead">
+        <div>
+          <div id="passStatus" class="passStatus">Passe de combat Halloween</div>
+          <div id="passCountdown" class="assemblyEventCountdown"></div>
+        </div>
+        <div id="passKeys" class="passKeys"></div>
+      </div>
+      <div class="passTabs">
+        <button id="passTabObjectives" class="passTab active" type="button">Objectifs</button>
+        <button id="passTabShop" class="passTab" type="button">Boutique</button>
+      </div>
+      <div id="passList" class="passList"></div>
+      <div id="passShop" class="passList" hidden></div>
+    </div>
+
+    <div id="questOfferWindow" class="panel qtPanel">
+      <div class="qtLayout">
+        <aside id="questOfferList" class="qtList"></aside>
+        <section id="questOfferDetail" class="qtDetailPane"></section>
+      </div>
+    </div>
+
+    <div id="galaxyGateWindow" class="panel galaxyGatePanel">
+      <div class="ggBody">
+        <div class="ggWorkspace">
+          <nav class="ggGateNav">
+            <span>Portails</span>
+            <div class="ggCatButtons">
+              <button type="button" data-gg-cat="classic" class="active">Classique</button>
+              <button type="button" data-gg-cat="special">Spéciaux</button>
+            </div>
+            <div id="ggTabs" class="ggTabs"></div>
+          </nav>
+          <div id="ggFrenzyBar" class="miniZoomActions ggFrenzyBar" data-no-drag="1"><button id="ggFrenzyHelp" class="ggFrenzyHelp" type="button" aria-label="Qu'est-ce que le mode Frénésie ?" aria-expanded="false" aria-controls="ggFrenzyTip">?</button><button id="ggFrenzyBtn" class="gameWinMinBtn miniZoomBtn ggFrenzyBtn" type="button" aria-pressed="false" aria-label="Mode Frénésie"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M9.2 1.5 3.5 9h4l-1 5.5L12.5 7h-4z" fill="currentColor"/></svg><span class="ggFrenzyLabel">Mode Frénésie : Désactivé</span></button></div>
+          <div class="ggMain">
+            <div class="ggCore">
+              <div class="ggPortalPreview">
+                <div class="ggPreviewTop">
+                  <img id="ggDiscountBadge" class="ggDiscountBadge" src="ASSETS/UI/GG_DISCOUNT_WEEK.png?v=2" alt="-25 %" hidden>
+                  <button id="ggRewardsHelp" class="ggRewardsHelp" type="button" title="Récompenses">?</button>
+                  <small id="ggNpcRewardScale" class="ggNpcRewardScale" hidden></small>
+                </div>
+                <span class="ggBuiltLine"><span class="ggBuiltLabel">GG construite </span><b id="ggBuilt">0 / 1</b></span>
+                <img id="ggPortalImage" alt="Portail Galaxy Gate">
+              </div>
+              <div class="ggDetails">
+                <button class="ggMultiplierRow" id="ggMultiplierBtn" type="button" disabled><span>Multiplicateur</span><b id="ggMultiplier">x1</b><span class="ggSpinSep"></span><span class="ggMultiplierAction">Désactivée</span></button>
+              </div>
+              <div class="ggDetailsBottom">
+                <div><span>Vies</span><b id="ggLives">5 / 5</b></div>
+                <div><span>Vague</span><b id="ggWave">0 / 11</b></div>
+                <div class="ggPartsBar"><span>Pièces</span><strong id="ggParts">0 / 0</strong></div>
+              </div>
+              <div id="ggSpinControls" class="ggSpinControls">
+                <label for="ggSpinCount">Nombre de spins</label>
+                <select id="ggSpinCount">
+                  <option value="1">1</option><option value="2">2</option><option value="5">5</option><option value="10">10</option><option value="50">50</option><option value="100">100</option>
+                </select>
+                <button id="ggSpinBtn" type="button" data-gg-spin><span>Spin</span><span class="ggSpinSep"></span><span><s id="ggCreditCostOld" class="ggCreditOld" hidden>125 000</s><em id="ggCreditCost">125 000</em></span></button>
+                <div id="ggKronosParts" class="ggKronosParts" aria-label="Pièces de Kronos par Galaxy Gate" hidden></div>
+                <div id="ggEternalEntry" class="ggEternalEntry">
+                  <button type="button" id="ggEternalUseBtn"><span>Stock : <b id="ggEternalStockBtn">0</b></span><span class="ggSpinSep"></span><span>Utiliser <em>1</em> CPU Eternal Classique</span></button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="ggSide">
+            <section class="ggHistorySection">
+              <div class="ggBalances">
+                <div><span>Crédits</span><strong id="ggCredits">0</strong></div>
+                <div><span>Énergie</span><strong id="ggEnergy">0</strong></div>
+              </div>
+              <h3>Historique des spins</h3>
+              <div id="ggHistory" class="ggHistory"></div>
+            </section>
+          </div>
+        </div>
+      </div>
+      <div id="ggRewards" class="ggRewards ggRewardsTip" popover="auto" role="tooltip"></div>
+    </div>
+
+    <div id="starMapWindow" class="panel starMapPanel">
+      <div class="starMapBody">
+        <div class="starMapMain">
+          <div class="starMapViewTools" data-no-drag>
+            <span class="starMapHint">Molette ou deux doigts pour zoomer · Glisser pour explorer · Cliquer un portail pour afficher le trajet</span>
+          </div>
+          <div class="starMapScrollFrame" data-no-drag>
+            <div id="starMapViewport" class="starMapViewport">
+              <div id="starMapStage" class="starMapStage">
+                <div id="starMapTree" class="starMapTree">
+                  <svg id="starMapEdges"></svg>
+                  <div id="starMapNodes"></div>
+                </div>
+              </div>
+            </div>
+            <input id="starMapScrollX" class="starMapScroll horizontal" type="range" min="0" max="0" value="0" step="1" aria-label="Défilement horizontal de la carte" disabled>
+            <input id="starMapScrollY" class="starMapScroll vertical" type="range" min="0" max="0" value="0" step="1" aria-label="Défilement vertical de la carte" disabled>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="starMapInfoWindow" class="panel starMapInfoPanel gameWinMinimized" style="display:none">
+      <div class="gameWinBar">
+        <span class="gameWinIcon" aria-hidden="true"><img class="menuIconImg" src="ASSETS/UI/MENU/starmap_hover.png" alt="" draggable="false"></span>
+        <span id="starMapSelName" class="gameWinTitle">Aucune carte</span>
+        <button id="starMapInfoMinimize" class="gameWinMinBtn" type="button" aria-label="Réduire les détails de la carte" title="Réduire" data-no-drag>−</button>
+      </div>
+      <div class="starMapSide">
+          <div id="starMapSelInfo" class="starMapSelInfo"></div>
+          <div class="starMapItinerary"><h4>Trajet depuis votre position</h4><div id="starMapItinerary"></div></div>
+          <div class="starMapConnections"><h4>Portails de cette carte</h4><div id="starMapConnections"></div></div>
+          <button id="starMapJumpBtn" type="button" disabled>Jump</button>
+          <div id="starMapStatus" class="starMapStatus"></div>
+      </div>
+    </div>
+
+    <div id="petWindow" class="panel petPanel">
+      <div class="petHeader">
+        <img id="petSprite" src="./PET/PET_SPRITES/NIVEAU1/21.png" alt="P.E.T">
+        <div class="petIdentity">
+          <strong id="petNameTxt">P.E.T</strong>
+        </div>
+        <button id="petPlayBtn" type="button" title="Activer / désactiver le P.E.T">▶</button>
+      </div>
+      <label class="petModeRow"><span>Mode</span>
+        <div class="petDropdown" id="petModeDropdown">
+          <button type="button" id="petModeBtn">Passif</button>
+          <div class="petDropdownList" id="petModeList" hidden></div>
+        </div>
+      </label>
+      <div class="petModeRow" id="petNpcRow" hidden><span>NPC</span>
+        <div class="petDropdown" id="petNpcDropdown">
+          <button type="button" id="petNpcBtn">— Choisir un NPC —</button>
+          <div class="petDropdownList" id="petNpcList" hidden></div>
+        </div>
+      </div>
+      <div class="barWrap petMeters">
+        <div class="petMeter">
+          <div class="petMeterTop"><span class="petMeterLabel is-hp">Coque</span><span class="barValue" id="petHpTxt">0 / 0</span></div>
+          <div class="bar hp slim"><i id="petHpBar"></i></div>
+        </div>
+        <div class="petMeter">
+          <div class="petMeterTop"><span class="petMeterLabel is-sh">Bouclier</span><span class="barValue" id="petShTxt">0 / 0</span></div>
+          <div class="bar sh slim"><i id="petShBar"></i></div>
+        </div>
+        <div class="petMeter">
+          <div class="petMeterTop"><span class="petMeterLabel is-fuel">Carburant</span><span class="barValue" id="petFuelTxt">0 / 0</span></div>
+          <div class="bar fuel slim"><i id="petFuelBar"></i></div>
+          <button id="petFuelBuyBtn" type="button" class="petFuelBuyBtn" title="+1000 essence — 100 000 crédits">+1000 essence · 100 000 crédits</button>
+        </div>
+        <div class="petMeter">
+          <div class="petMeterTop"><span class="petMeterLabel is-level">Niveau</span><span class="barValue" id="petXpTxt">0 / 0</span></div>
+          <div class="bar xp slim"><i id="petXpBar"></i></div>
+        </div>
+      </div>
+      <div id="petNoPet" class="petNoPet" hidden>Achète ton P.E.T en boutique (onglet P.E.T, 10 M crédits).</div>
+    </div>
+
+    <div id="boosterWindow" class="panel boosterPanel">
+      <div id="boosterList" class="boosterList"></div>
+    </div>
+
+    <div id="tdmWindow" class="panel tdmPanel">
+      <div class="tdmBody">
+        <nav class="tdmTabs" aria-label="Catégories d'inventaire">
+          <button class="tdmTab active" data-tdm-tab="all" type="button">Tout (sauf modules)</button>
+          <button class="tdmTab" data-tdm-tab="ammo" type="button">Munitions</button>
+          <button class="tdmTab" data-tdm-tab="equipment" type="button">Équipements</button>
+          <button class="tdmTab" data-tdm-tab="modules" type="button">Modules</button>
+          <button class="tdmTab" data-tdm-tab="ships" type="button">Vaisseaux</button>
+          <button class="tdmTab" data-tdm-tab="drones" type="button">Drones &amp; P.E.T</button>
+          <button class="tdmTab" data-tdm-tab="resources" type="button">Ressources</button>
+          <span class="tdmTabsSep" aria-hidden="true"></span>
+          <button id="tdmSellBtn" class="tdmTab tdmSellBtn" type="button" disabled>Vendre</button>
+        </nav>
+        <div id="tdmInventorySections" class="tdmSections"></div>
+        <div id="tdmInventoryTooltip" class="inventoryTooltip tdmTooltip" role="tooltip"></div>
+        <div id="tdmSellDialog" class="tdmSellDialog" data-no-drag="1" hidden>
+          <div class="tdmSellCard" role="dialog" aria-modal="true" aria-labelledby="tdmSellTitle">
+            <div id="tdmSellTitle" class="tdmSellTitle">Vendre</div>
+            <div id="tdmSellItem" class="tdmSellItem"></div>
+            <div class="tdmSellQtyRow">
+              <button type="button" data-tdm-qty="1">1</button>
+              <button type="button" data-tdm-qty="10">10</button>
+              <button type="button" data-tdm-qty="100">100</button>
+              <button type="button" data-tdm-qty="max">Max</button>
+              <input id="tdmSellQty" type="number" min="1" value="1">
+            </div>
+            <div id="tdmSellTotal" class="tdmSellTotal"></div>
+            <div id="tdmSellError" class="tdmSellError" hidden></div>
+            <div class="tdmSellActions">
+              <button id="tdmSellCancel" type="button">Annuler</button>
+              <button id="tdmSellConfirm" type="button">Confirmer</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="botWindow" class="panel botPanel botWide">
+      <div class="botBody">
+        <div class="botTopRow">
+          <button id="botPlayBtn" class="botPlayBtn" type="button" title="Démarrer">▶</button>
+          <span id="botCompactTime" class="botCompactTime" title="Durée de la session">—</span>
+          <p class="botRule"><b>L'utilisation du bot est autorisée.</b> En contrepartie, tout ce qu'il rapporte est réduit de <b>75 %</b> :<br />NPC détruits (crédits, expérience, honneur) et box ramassées. Seuls le palladium et les Sun Box gardent leur gain complet.<br /><b>Galaxy Gates :</b> la récompense de fin est elle aussi réduite de <b>75 %</b> dès que le bot est activé dans la gate, ne serait-ce qu'une seconde. Le run reste marqué même si tu coupes le bot ensuite, après une mort ou un rafraîchissement, et les NPC touchés pendant que le bot tournait restent réduits.<br /><b>Quêtes :</b> leurs récompenses ne sont jamais réduites, bot actif ou non.</p>
+        </div>
+        <nav class="botTabs" id="botTabs" aria-label="Sections du bot">
+          <button class="botTab active" data-bot-tab="dash" type="button">Tableau de bord</button>
+          <button class="botTab" data-bot-tab="farm" type="button">Configuration</button>
+          <button class="botTab" data-bot-tab="npc" type="button">NPC</button>
+          <button class="botTab" data-bot-tab="galaxy" type="button">Galaxy Gates</button>
+          <button class="botTab" data-bot-tab="collect" type="button">Bonus Box</button>
+          <button class="botTab" data-bot-tab="gear" type="button">P.E.T</button>
+          <button class="botTab" data-bot-tab="cargo" type="button">Soute</button>
+        </nav>
+        <div class="botGrid">
+
+          <!-- TABLEAU DE BORD -->
+          <section class="botSection botSpan botSession" data-bot-section="dash">
+            <div class="botSectionTitle botRowTitle"><span>Session en cours</span><span class="botMiniActions"><button id="botResetStats" type="button">Remettre à zéro</button></span></div>
+            <div class="botStatsGrid">
+              <div><span>Durée</span><b id="botStatTime">—</b></div>
+              <div><span>Morts</span><b id="botStatDeaths">0</b></div>
+              <div><span>Crédits</span><b id="botStatCredits">+0</b><em id="botStatCreditsH">— / h</em></div>
+              <div><span>Expérience</span><b id="botStatXp">+0</b><em id="botStatXpH">— / h</em></div>
+              <div><span>Honneur</span><b id="botStatHonor">+0</b><em id="botStatHonorH">— / h</em></div>
+              <div><span>PDG</span><b id="botStatRank">+0</b><em id="botStatRankH">— / h</em></div>
+            </div>
+            <div class="botTallies">
+              <div class="botTally">
+                <div class="botTallyHead"><span>NPC tués</span><b id="botStatKills">0</b><em id="botStatKillsH">— / h</em></div>
+                <div id="botKillList" class="botTallyList"></div>
+              </div>
+              <div class="botTally">
+                <div class="botTallyHead"><span>Box ramassées</span><b id="botStatBoxes">0</b><em id="botStatBoxesH">— / h</em></div>
+                <div id="botBoxTally" class="botTallyList"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- FARM -->
+          <section class="botSection" data-bot-section="farm">
+            <div class="botSectionTitle">Zone de travail</div>
+            <label class="botField"><span>Mode de farm</span>
+              <select id="botFarmMode" aria-label="Mode de farm">
+                <option value="kill">Kill</option>
+                <option value="collect">Collect</option>
+                <option value="both:npc">Kill &amp; Collect — NPC d'abord</option>
+                <option value="both:box">Kill &amp; Collect — Box d'abord</option>
+                <option value="both:nearest">Kill &amp; Collect — Au plus proche</option>
+                <option value="galaxy">Galaxy Gates</option>
+              </select>
+            </label>
+            <small class="botNote" id="botGgModeNote" style="display:none">Le bot rejoint la X-1 de sa firme puis entre dans les Galaxy Gates cochées (onglet Galaxy Gates).</small>
+            <label class="botField" id="botMapField"><span>Map de travail</span><select id="botMapSelect" aria-label="Carte cible du bot"></select></label>
+            <label class="botSwitch" id="botGrabField" title="Une box n'est prise que si on peut continuer à tirer depuis elle."><input id="botGrabInFight" type="checkbox" checked /><i></i><span>Ramasser les box proches en plein combat</span></label>
+            <label class="botSwitch" id="botSkipClaimedField" title="Ignore les NPC déjà attaqués par un autre joueur ou un bot (lock gris : pas de récompense pour toi)."><input id="botSkipClaimed" type="checkbox" /><i></i><span>Ne pas attaquer les NPC grisés (déjà attaqués)</span></label>
+          </section>
+          <section class="botSection" data-bot-section="farm">
+            <div class="botSectionTitle">Compétences automatiques</div>
+            <div class="botSkillRow"><label class="botSwitch"><input id="botSkillIem" type="checkbox" /><i></i><span>IEM si attaqué par (NPC)</span></label><input id="botIemFoes" type="number" min="1" max="10" step="1" value="3" aria-label="Nombre d'assaillants pour l'IEM" /></div>
+            <div class="botSkillRow"><label class="botSwitch"><input id="botSkillIsh" type="checkbox" /><i></i><span>ISH si coque sous (%)</span></label><input id="botIshPct" type="number" min="5" max="90" step="1" value="20" aria-label="Seuil de coque pour l'ISH (%)" /></div>
+            <div class="botSkillRow"><label class="botSwitch"><input id="botSkillCloak" type="checkbox" /><i></i><span>Camouflage auto après un kill NPC</span></label></div>
+            <small class="botNote">30 000 crédits par activation (IEM, ISH, camouflage).</small>
+          </section>
+
+          <!-- NPC -->
+          <section class="botSection botSpan" data-bot-section="npc">
+            <div class="botSectionTitle botRowTitle"><span>NPC à tuer <small id="botNpcCount" class="botCount"></small></span><span class="botMiniActions"><button id="botNpcAll" type="button">Tout</button><button id="botNpcNone" type="button">Aucun</button></span></div>
+            <div class="botFilterRow">
+              <input id="botNpcSearch" class="botSearch" type="search" placeholder="Rechercher un NPC…" autocomplete="off" />
+              <select id="botNpcMapFilter" aria-label="Filtrer les NPC par map"><option value="">Toutes les maps</option></select>
+            </div>
+            <div class="botNpcColumns" aria-hidden="true"><span></span><span>NPC</span><span>Priorité</span><span>Munition · SAB · salve · config · formation</span></div>
+            <div id="botNpcList" class="botCheckList botNpcList"></div>
+          </section>
+
+          <!-- GALAXY GATES -->
+          <section class="botSection botSpan" data-bot-section="galaxy">
+            <div class="botSectionTitle botRowTitle"><span>Gates à faire</span><span class="botMiniActions"><button id="botGgAll" type="button">Tout</button><button id="botGgNone" type="button">Aucun</button></span></div>
+            <div class="botNpcColumns botGgRow" aria-hidden="true"><span></span><span>Gate</span><span>Priorité</span><span>Pièces</span><span>État</span></div>
+            <div id="botGgGateList" class="botCheckList botNpcList"></div>
+            <small class="botNote">Mode de farm « Galaxy Gates » : le bot rejoint la X-1 de sa firme, entre dans la première gate cochée posée sur la map, enchaîne les vagues puis recommence.</small>
+            <small class="botNote">Munition, SAB, salve, config et formation de chaque NPC : réglages de l'onglet NPC.</small>
+          </section>
+          <section class="botSection botSpan" data-bot-section="galaxy">
+            <div class="botSectionTitle">Configuration et formation</div>
+            <label class="botField"><span>Galaxy Gate</span><select id="botGgCfgGate" aria-label="Galaxy Gate à régler"></select></label>
+            <div class="botCfgRow botGgCfgRow"><span>Attaque</span><div class="botSeg" id="botGgAtkCfgSeg" role="group" aria-label="Configuration d’attaque en gate"><button type="button" data-v="">—</button><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button></div><select id="botGgAtkForm" aria-label="Formation d’attaque en gate"></select><select id="botGgAtkAmmo" aria-label="Munition d’attaque en gate"></select></div>
+            <div class="botCfgRow botGgCfgRow"><span>Exploration</span><div class="botSeg" id="botGgExpCfgSeg" role="group" aria-label="Configuration d’exploration en gate"><button type="button" data-v="">—</button><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button></div><select id="botGgExpForm" aria-label="Formation d’exploration en gate"></select><small class="botCfgHint">Entre les vagues, aucun NPC en vue.</small></div>
+            <div class="botGgApplyRow"><button id="botGgApply" class="botGgApplyBtn" type="button">Appliquer</button><small id="botGgApplyInfo" class="botNote"></small></div>
+            <small class="botNote">Appliquer copie l'attaque (configuration, formation, munition) sur tous les NPC de la gate choisie, dans l'onglet NPC. L'exploration sert dans cette gate quand aucun NPC n'est en vue.</small>
+          </section>
+          <section class="botSection" data-bot-section="galaxy">
+            <div class="botSectionTitle">Spinner automatique</div>
+            <label class="botSwitch"><input id="botGgSpin" type="checkbox" /><i></i><span>Spinner automatiquement hors gate</span></label>
+            <div class="botNpcColumns botGgWheelRow" aria-hidden="true"><span></span><span>Roue à spinner</span><span>Multi.</span></div>
+            <div id="botGgWheelList" class="botCheckList botNpcList"></div>
+            <label class="botField botInline"><span>Spins par passage</span><input id="botGgSpins" type="number" min="1" max="100" step="1" value="10" /></label>
+            <label class="botSwitch"><input id="botGgAutoMult" type="checkbox" checked /><i></i><span>Activer le multiplicateur dès qu'il est disponible</span></label>
+            <label class="botSwitch" title="Une gate sur la map + une gate en stock (pièces au maximum). Alpha · Beta · Gamma : arrêt dès que l'une des trois en a 2."><input id="botGgBuild2" type="checkbox" /><i></i><span>Construire 2 galaxy gates</span></label>
+            <small class="botNote">Le bot spinne les roues cochées à tour de rôle (énergie d'abord, sinon crédits). Une roue s'arrête dès que toutes ses gates sont sur la map.</small>
+          </section>
+          <section class="botSection" data-bot-section="galaxy">
+            <div class="botSectionTitle">En gate</div>
+            <label class="botSwitch"><input id="botGgNearestSwitch" type="checkbox" checked /><i></i><span>Toujours viser le NPC le plus proche</span></label>
+            <label class="botField"><span>Formation de fin</span><select id="botGgFinishForm" aria-label="Formation de fin de gate"></select></label>
+            <label class="botField"><span>Configuration de fin</span>
+              <select id="botGgFinishCfg" aria-label="Configuration de fin de gate">
+                <option value="">— Ne pas changer —</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+              </select>
+            </label>
+            <small class="botNote">Appliquées dès que la dernière vague est terminée, jusqu'au retour sur la map mère.</small>
+          </section>
+
+          <!-- BOX -->
+          <section class="botSection botSpan" data-bot-section="collect">
+            <div class="botSectionTitle botRowTitle"><span>Box à ramasser</span><span class="botMiniActions"><button id="botBoxAll" type="button">Tout</button><button id="botBoxNone" type="button">Aucun</button></span></div>
+            <div class="botCfgRow"><span>Pendant la collecte</span><div class="botSeg" id="botCfgCollectSeg" role="group" aria-label="Configuration de collecte"><button type="button" data-v="">—</button><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button></div><select id="botFormCollect" aria-label="Formation de collecte"></select></div>
+            <div id="botBoxList" class="botCheckList botBoxList"></div>
+          </section>
+
+          <!-- SURVIE -->
+          <section class="botSection" data-bot-section="farm">
+            <div class="botSectionTitle">Fuite &amp; réparation</div>
+            <label class="botSwitch"><input id="botFlee" type="checkbox" checked /><i></i><span>Fuir vers la zone sûre la plus proche</span></label>
+            <label class="botField botInline"><span>Fuir sous (% coque)</span><input id="botFleePct" type="number" min="5" max="90" step="1" value="25" /></label>
+            <label class="botField botInline"><span>Reprendre à (% coque)</span><input id="botFleeResume" type="number" min="10" max="100" step="1" value="45" /></label>
+            <label class="botSwitch"><input id="botFleeCloak" type="checkbox" /><i></i><span>Camouflage pendant la fuite</span></label>
+            <small class="botNote">Camouflage : une activation au début de la fuite, 30 000 crédits.</small>
+          </section>
+          <section class="botSection" data-bot-section="farm">
+            <div class="botSectionTitle">Si le vaisseau est détruit</div>
+            <label class="botSwitch"><input id="botAutoRepair" type="checkbox" checked /><i></i><span>Réparation automatique</span></label>
+            <label class="botField"><span>Réapparaître</span>
+              <select id="botRespawn">
+                <option value="base">À la base</option>
+                <option value="portal">Au portail le plus proche</option>
+                <option value="here">Sur place</option>
+              </select>
+            </label>
+            <label class="botField botInline"><span>Délai avant réparation (s)</span><input id="botReviveWait" type="number" min="0" max="60" step="1" value="3" /></label>
+          </section>
+
+          <!-- ÉQUIPEMENT & P.E.T -->
+          <section class="botSection botSpan" data-bot-section="farm">
+            <div class="botSectionTitle">Configuration et formation</div>
+            <div class="botCfgRow"><span>Attaque</span><div class="botSeg" id="botCfgAttackSeg" role="group" aria-label="Configuration d’attaque"><button type="button" data-v="">—</button><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button></div><select id="botFormAttack" aria-label="Formation d’attaque"></select><small class="botCfgHint">Combat contre les NPC.</small></div>
+            <div class="botCfgRow"><span>Exploration &amp; navigation</span><div class="botSeg" id="botCfgFlySeg" role="group" aria-label="Configuration d’exploration et de navigation"><button type="button" data-v="">—</button><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button></div><select id="botFormMove" aria-label="Formation d’exploration et de navigation"></select><small class="botCfgHint">Recherche de cibles et trajet entre les maps.</small></div>
+            <div class="botCfgRow"><span>Fuite</span><div class="botSeg" id="botCfgFleeSeg" role="group" aria-label="Configuration de fuite"><button type="button" data-v="">—</button><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button></div><select id="botFormFlee" aria-label="Formation de fuite"></select><small class="botCfgHint">Repli vers une zone sûre pour se réparer.</small></div>
+          </section>
+          <section class="botSection botSpan" data-bot-section="gear">
+            <div class="botSectionTitle">P.E.T pendant le bot</div>
+            <label class="botSwitch"><input id="botPetEnabled" type="checkbox" /><i></i><span>Activer le P.E.T avec le bot</span></label>
+            <label class="botSwitch"><input id="botPetAutoFuel" type="checkbox" /><i></i><span>Racheter du carburant automatiquement</span></label>
+            <label class="botSwitch"><input id="botPetAutoRepair" type="checkbox" /><i></i><span>Réparation automatique si le P.E.T est détruit (10 000 crédits)</span></label>
+            <label class="botSwitch" title="Le kamikaze détruit le P.E.T : pense à la réparation automatique."><input id="botPetAutoKk" type="checkbox" /><i></i><span>Kamikaze automatique (fonctionne uniquement si équipé)</span></label>
+            <label class="botField"><span>Comportement principal</span><select id="botPetMode"></select></label>
+            <label class="botField" id="botPetMode2Field"><span>Comportement secondaire</span><select id="botPetMode2"></select></label>
+            <label class="botField" id="botPetLocField" style="display:none"><span>Liste de NPC</span><select id="botPetLocNpc" aria-label="NPC à localiser"></select></label>
+            <small class="botNote" id="botPetMode2Note">Un module à recharge (balise, lien HP...) en principal se relance dès qu'il est prêt et va jusqu'au bout ; pendant sa recharge, c'est le secondaire qui tourne.</small>
+            <small class="botNote">La liste ne montre que les modules équipés sur le P.E.T du vaisseau actif.</small>
+          </section>
+
+          <!-- SOUTE -->
+          <section class="botSection" data-bot-section="cargo">
+            <div class="botSectionTitle">Soute pleine</div>
+            <label class="botSwitch"><input id="botCargo" type="checkbox" /><i></i><span>Gérer la soute automatiquement</span></label>
+            <label class="botField botInline"><span>Dès (% de remplissage)</span><input id="botCargoPct" type="number" min="1" max="100" step="1" value="90" /></label>
+            <label class="botField"><span>Base de vente</span>
+              <select id="botSellBase">
+                <option value="auto">La plus proche</option>
+                <option value="low">Base X-1</option>
+                <option value="high">Base X-8</option>
+                <option value="pirate">5-2 (comptoir pirate)</option>
+              </select>
+            </label>
+            <small class="botNote">D'abord le raffinage ci-contre. Si la soute reste pleine, le bot va vendre au comptoir puis reprend le farm.</small>
+          </section>
+          <section class="botSection" data-bot-section="cargo">
+            <div class="botSectionTitle">Raffinage automatique</div>
+            <label class="botSwitch"><input id="botRefineryAuto" type="checkbox" /><i></i><span>Raffinage automatique</span></label>
+            <label class="botSwitch"><input id="botRefineryAutoUpgrades" type="checkbox" /><i></i><span>Raffinage automatique des équipements</span></label>
+            <div class="botRefineGrid">
+              <span>Lasers</span><select id="botRefineLaser" aria-label="Minerai des lasers"></select><b class="botRefineStock" id="botRefineLaserStock">Aucun</b>
+              <span>Bouclier</span><select id="botRefineShield" aria-label="Minerai du bouclier"></select><b class="botRefineStock" id="botRefineShieldStock">Aucun</b>
+              <span>Roquettes</span><select id="botRefineRocket" aria-label="Minerai des roquettes"></select><b class="botRefineStock" id="botRefineRocketStock">Aucun</b>
+              <span>Vitesse</span><select id="botRefineSpeed" aria-label="Minerai de la vitesse"></select><b class="botRefineStock" id="botRefineSpeedStock">Aucun</b>
+            </div>
+            <small class="botNote">Mêmes réglages que la fenêtre Raffinerie : un changement ici s'y applique, et inversement.</small>
+          </section>
+          <section class="botSection botSpan" data-bot-section="cargo">
+            <div class="botSectionTitle botRowTitle"><span>Vente au comptoir</span><span class="botMiniActions"><button id="botSellAll" type="button">Tout</button><button id="botSellNone" type="button">Aucun</button></span></div>
+            <div class="botSellHeads" aria-hidden="true"><div class="botSellHead"><span>Vendre</span><span>Minerai</span><span>Prix</span><span>Quantité</span></div><div class="botSellHead"><span>Vendre</span><span>Minerai</span><span>Prix</span><span>Quantité</span></div></div>
+            <div id="botSellList" class="botSellList"></div>
+            <small class="botNote">Seuls les minerais cochés sont vendus quand la soute est pleine. Le Palladium est échangé contre de l'énergie Galaxy Gate.</small>
+          </section>
+
+        </div>
+      </div>
+    </div>
+
+    <div id="wikiWindow" class="panel wikiPanel">
+      <div class="wikiBody">
+        <div class="wikiTopRow">
+          <p class="wikiIntro"><b>Wiki / Aide</b> — tout le jeu en un seul endroit. Les tableaux sont lus directement dans les données du jeu.</p>
+          <label class="wikiSearch"><input id="wikiSearch" type="search" placeholder="Rechercher : NPC, munition, gate, minerai…" autocomplete="off" aria-label="Rechercher dans le wiki" /></label>
+          <span id="wikiCount" class="wikiCount"></span>
+        </div>
+        <nav id="wikiTabs" class="wikiTabs" aria-label="Rubriques du wiki"></nav>
+        <div id="wikiPages" class="wikiPages"></div>
+      </div>
+    </div>
+
+    <div id="gameLogWindow" class="panel gameLogPanel">
+      <div class="gameLogToolbar">
+        <label class="gameLogSearch"><span>Rechercher</span><input id="gameLogSearch" type="search" placeholder="NPC, crédits, mission…" autocomplete="off" /></label>
+      </div>
+      <div id="gameLogEntries" class="gameLogEntries"><div class="gameLogEmpty">Aucun événement.</div></div>
+      <div class="gameLogPagination">
+        <button id="gameLogPrevious" type="button">Précédent</button>
+        <span id="gameLogPage">Page 1</span>
+        <button id="gameLogNext" type="button">Suivant</button>
+      </div>
+      <div id="gameLogResizeHandle" class="gameLogResizeHandle" title="Redimensionner" data-no-drag></div>
+    </div>
+
+    <div id="dpsWindow" class="panel dpsPanel">
+      <div class="dpsHeadRows">
+        <div class="row"><span class="k">Dernier tir/combo</span><span class="v" id="dpsLastTxt">0</span></div>
+      </div>
+      <div class="dpsSep"></div>
+      <table class="dpsCalcTable"><thead><tr><th></th><th>NPC</th><th class="dpsColSep"></th><th>Joueurs</th></tr></thead><tbody id="dpsCalcBody"></tbody><tfoot><tr><td class="k">Estimation</td><td class="v" id="dpsEstNpcTxt">0</td><td class="dpsColSep"></td><td class="v" id="dpsEstPvpTxt">0</td></tr></tfoot></table>
+    </div>
+
+    <div id="targetWindow" class="panel targetPanel noTarget">
+      <div class="targetBody">
+      <div id="targetNameTxt" class="targetName">Aucune cible</div>
+      <div class="barWrap targetMeters">
+        <div class="vitalsMeter">
+          <div class="vitalsMeterTop"><span class="vitalsMeterLabel is-hp">Coque</span><span class="barValue" id="targetHpTxt">0 / 0</span></div>
+          <div class="bar hp slim"><i id="targetHpBar"></i></div>
+        </div>
+        <div class="vitalsMeter">
+          <div class="vitalsMeterTop"><span class="vitalsMeterLabel is-sh">Bouclier</span><span class="barValue" id="targetShTxt">0 / 0</span></div>
+          <div class="bar sh slim"><i id="targetShBar"></i></div>
+        </div>
+      </div>
+      </div>
+    </div>
+
+    <div id="chatWindow" class="panel chatPanel">
+      <div id="chatStatus" class="chatStatus">Connexion…</div>
+      <div id="chatEntries" class="chatEntries"><div class="chatEmpty">Aucun message. Dis bonjour !</div></div>
+      <div id="chatEmojiPicker" class="chatEmojiPicker" role="listbox" aria-label="Insérer un emoji" hidden data-no-drag></div>
+      <form id="chatForm" class="chatForm" autocomplete="off">
+        <button id="chatEmojiBtn" class="chatEmojiBtn" type="button" title="Insérer un emoji" aria-label="Insérer un emoji" aria-haspopup="true" aria-expanded="false" data-no-drag>😊</button>
+        <input id="chatInput" type="text" placeholder="Écris ton message…" maxlength="200" autocomplete="off" />
+        <button id="chatSend" type="submit">Envoyer</button>
+      </form>
+    </div>
+
+    <div id="rankingWindow" class="panel rankingPanel">
+      <div class="rankingTabs">
+        <button class="tabBtn active" data-ranking-tab="board" type="button">Général</button>
+        <button class="tabBtn" data-ranking-tab="exp" type="button">Expérience</button>
+        <button class="tabBtn" data-ranking-tab="honor" type="button">Honneur</button>
+        <button class="tabBtn" data-ranking-tab="eternal" type="button">Eternal C.</button>
+        <button class="tabBtn" data-ranking-tab="winter" type="button">Winter</button>
+        <button class="tabBtn" data-ranking-tab="leviathan" type="button" style="display:none">Olympus</button>
+        <button class="tabBtn" data-ranking-tab="npcs" type="button">Grade</button>
+      </div>
+      <section class="rankingPane active" data-ranking-pane="board">
+        <div id="rankingStatus" class="rankingStatus">Chargement…</div>
+        <div class="rankingHead"><span>#</span><span>Grade</span><span>Firme</span><span>Pilote</span><span>Points</span></div>
+        <div id="rankingRows" class="rankingRows"><div class="rankingEmpty">Chargement…</div></div>
+      </section>
+      <section class="rankingPane" data-ranking-pane="exp">
+        <div id="rankingStatusExp" class="rankingStatus">Chargement…</div>
+        <div class="rankingHead"><span>#</span><span>Grade</span><span>Firme</span><span>Pilote</span><span>Expérience</span></div>
+        <div id="rankingRowsExp" class="rankingRows"><div class="rankingEmpty">Chargement…</div></div>
+      </section>
+      <section class="rankingPane" data-ranking-pane="honor">
+        <div id="rankingStatusHonor" class="rankingStatus">Chargement…</div>
+        <div class="rankingHead"><span>#</span><span>Grade</span><span>Firme</span><span>Pilote</span><span>Honneur</span></div>
+        <div id="rankingRowsHonor" class="rankingRows"><div class="rankingEmpty">Chargement…</div></div>
+      </section>
+      <section class="rankingPane" data-ranking-pane="eternal">
+        <div id="rankingStatusEternal" class="rankingStatus">Chargement…</div>
+        <div class="rankingHead"><span>#</span><span>Grade</span><span>Firme</span><span>Pilote</span><span>Vagues</span></div>
+        <div id="rankingRowsEternal" class="rankingRows"><div class="rankingEmpty">Chargement…</div></div>
+      </section>
+      <section class="rankingPane" data-ranking-pane="winter">
+        <div class="rankingStatus rankingStatusBar"><span id="rankingStatusWinter">Chargement…</span><span id="rankingWinterTimer" class="rankingWeekTimer"></span><button id="rankingWinterHelp" class="rankingHelp" type="button" title="Gains du classement">?</button></div>
+        <div id="rankingWinterRewards" class="ggRewards rankingRewardsTip" popover="manual" role="tooltip"></div>
+        <div class="rankingHead"><span>#</span><span>Grade</span><span>Firme</span><span>Pilote</span><span>Points givrés</span></div>
+        <div id="rankingRowsWinter" class="rankingRows"><div class="rankingEmpty">Chargement…</div></div>
+      </section>
+      <section class="rankingPane" data-ranking-pane="leviathan">
+        <div class="rankingStatus rankingStatusBar"><span id="rankingStatusLeviathan">Chargement…</span><span id="rankingLeviathanTimer" class="rankingWeekTimer"></span><button id="rankingLeviathanHelp" class="rankingHelp" type="button" title="Gains du classement">?</button></div>
+        <div id="rankingLeviathanRewards" class="ggRewards rankingRewardsTip rankingRewardsCols3" popover="manual" role="tooltip"></div>
+        <div class="rankingHead"><span>#</span><span>Grade</span><span>Firme</span><span>Pilote</span><span>Points Olympus</span></div>
+        <div id="rankingRowsLeviathan" class="rankingRows"><div class="rankingEmpty">Chargement…</div></div>
+      </section>
+      <section class="rankingPane" data-ranking-pane="npcs">
+        <section class="rankCalculationCard">
+          <div class="rankCalculationAdjacent rankPrevious">
+            <img id="npcPreviousRankImage" alt="Grade précédent" />
+            <div><span>Grade précédent</span><strong id="npcPreviousRankName">—</strong><small id="npcPreviousRankPoints" class="rankImportantValue">—</small></div>
+          </div>
+          <div class="rankCalculationCurrent">
+            <img id="npcRankImage" alt="Grade actuel" />
+            <div><span>Grade actuel</span><strong id="npcRankName">Pilote spatial de base</strong><small class="rankImportantValue"><b id="npcRankPoints">0</b> points de grade</small></div>
+          </div>
+          <div class="rankCalculationAdjacent rankNext">
+            <img id="npcNextRankImage" alt="Prochain grade" />
+            <div><span>Prochain grade</span><strong id="npcNextRankName">—</strong><small id="npcNextRankPoints" class="rankImportantValue">0</small></div>
+          </div>
+          <div class="rankMetricsSeparator"><span>Calcul des points de grade</span></div>
+          <div class="rankCalculationMetric"><span>Expérience</span><strong id="npcRankExp">0</strong><small id="npcRankExpCalc">0 ÷ 100 000 = 0</small></div>
+          <div class="rankCalculationMetric"><span>Honneur</span><strong id="npcRankHonor">0</strong><small id="npcRankHonorCalc">0 ÷ 100 = 0</small></div>
+        </section>
+        <section class="npcStatsCard npcCollapsible collapsed" data-npc-collapse>
+          <button class="npcCollapseHead" type="button" data-npc-toggle aria-expanded="false"><span>Destruction NPCs</span><svg viewBox="0 0 12 8" width="10" height="7" aria-hidden="true"><path d="M1 1.5 6 6.5 11 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <div class="npcCollapseBody">
+            <div class="npcRewardRow npcRewardHeader"><span>NPC</span><span>Détruits</span><span>XP</span><span>Honneur</span><span>Crédits</span><span>Points de grade</span></div>
+            <div id="npcKillList" class="npcKillList"></div>
+          </div>
+        </section>
+        <section class="npcStatsCard">
+          <div class="npcTotalsSeparator"><span>Total de tous les NPC</span></div>
+          <div id="npcRewardTotals" class="npcRewardTotals"></div>
+        </section>
+        <section class="npcStatsCard npcCollapsible collapsed" data-npc-collapse>
+          <button class="npcCollapseHead" type="button" data-npc-toggle aria-expanded="false"><span>Destruction Joueurs</span><svg viewBox="0 0 12 8" width="10" height="7" aria-hidden="true"><path d="M1 1.5 6 6.5 11 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <div class="npcCollapseBody">
+            <div class="npcRewardRow npcRewardHeader"><span>Vaisseau</span><span>Détruits</span><span>XP</span><span>Honneur</span><span>Crédits</span><span>Points de grade</span></div>
+            <div id="pvpKillList" class="npcKillList"></div>
+          </div>
+        </section>
+        <section class="npcStatsCard">
+          <div class="npcTotalsSeparator"><span>Total de tous les Joueurs</span></div>
+          <div id="pvpRewardTotals" class="npcRewardTotals"></div>
+        </section>
+        <section class="npcStatsCard">
+          <div class="missionStatsSeparator"><span>Missions accomplies</span></div>
+          <div id="missionRewardSummary" class="missionRewardSummary"></div>
+        </section>
+      </section>
+    </div>
+
+    <div id="groupWindow" class="panel groupPanel">
+      <div class="groupBody">
+        <div class="groupActions">
+          <div class="groupInviteRow">
+            <input id="groupInviteInput" type="text" placeholder="Pseudo à inviter…" maxlength="20" autocomplete="off" />
+            <button id="groupInviteBtn" class="clanPrimary" type="button">Inviter</button>
+          </div>
+          <label class="groupAutoAccept" id="groupAutoAcceptRow" for="groupAutoAccept"><input id="groupAutoAccept" type="checkbox" /><span><b>Accepter automatiquement les invitations</b></span></label>
+        </div>
+        <section class="wikiCard groupCard">
+          <div id="groupStatus" class="wikiCardTitle">Groupe</div>
+          <div id="groupMembers" class="groupEntries"></div>
+          <div id="groupInvites" class="groupEntries"><div class="groupEmpty">Aucune invitation.</div></div>
+          <div class="groupControlRow">
+            <button id="groupLeaveBtn" class="danger" type="button" style="display:none;">Quitter</button>
+            <span class="groupLeaderControls">
+              <button id="groupInviteLockBtn" class="groupIconBtn" type="button" style="display:none;" aria-label="Verrouiller les invitations" title="Verrouiller les invitations"></button>
+              <button id="groupRallyBtn" class="groupIconBtn" type="button" style="display:none;" aria-label="Point de rassemblement" title="Point de rassemblement"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.1 7-13A7 7 0 1 0 5 9c0 6.9 7 13 7 13Z"/><path d="M9 9h6M12 6v6"/></svg></button>
+              <button id="groupKickModeBtn" class="danger" type="button" style="display:none;">Exclure</button>
+            </span>
+          </div>
+        </section>
+        <div id="groupNotices" class="groupNotices" hidden></div>
+      </div>
+    </div>
+
+    <div id="friendsWindow" class="panel friendsPanel">
+      <div class="wikiBody friendsBody">
+        <nav class="wikiTabs friendsTabs" aria-label="Amis">
+          <button class="wikiTab active" type="button" data-friends-tab="friends"><span>Amis</span><i id="friendsRequestBadge" class="wikiHits"></i></button>
+          <button class="wikiTab" type="button" data-friends-tab="blocked"><span>Bloqués</span></button>
+        </nav>
+        <div class="wikiPages clanPages">
+          <div id="friendsStatus" class="clanStatus" role="status" hidden></div>
+
+          <div class="wikiPage active" data-friends-pane="friends">
+            <section class="wikiCard wikiSpan">
+              <form id="friendAddForm" class="clanInline" autocomplete="off">
+                <input id="friendAddInput" type="text" placeholder="Ajouter un ami par pseudo…" maxlength="20" autocomplete="off" />
+                <button id="friendAddBtn" class="clanPrimary" type="submit">Ajouter</button>
+              </form>
+              <input id="friendsSearch" type="search" placeholder="Rechercher un ami…" autocomplete="off" hidden />
+              <div id="friendsList"><div class="clanEmpty">Chargement…</div></div>
+            </section>
+          </div>
+
+          <div class="wikiPage" data-friends-pane="blocked">
+            <section class="wikiCard wikiSpan">
+              <form id="friendBlockForm" class="clanInline" autocomplete="off">
+                <input id="friendBlockInput" type="text" placeholder="Bloquer un pilote par pseudo…" maxlength="20" autocomplete="off" />
+                <button class="danger" type="submit">Bloquer</button>
+              </form>
+              <div id="friendsBlocked"><div class="clanEmpty">Aucun pilote bloqué.</div></div>
+              <p class="wikiNote">Un pilote bloqué ne peut plus t'envoyer de demande d'ami, de message privé ni d'invitation de groupe. Il n'est pas prévenu.</p>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="clanWindow" class="panel clanPanel">
+      <div class="wikiBody clanBody">
+        <nav class="wikiTabs clanBrowseTabs" aria-label="Clans">
+          <button class="wikiTab active" type="button" data-browse-tab="join"><span>Rejoindre</span></button>
+          <button class="wikiTab" type="button" data-browse-tab="create"><span>Créer un clan</span></button>
+          <button class="wikiTab" type="button" data-browse-tab="ranking"><span>Classement</span></button>
+        </nav>
+        <nav class="wikiTabs clanManageTabs" aria-label="Sections du clan" hidden>
+          <button class="wikiTab active" type="button" data-clan-tab="infos"><span>Infos</span></button>
+          <button class="wikiTab" type="button" data-clan-tab="news"><span>Annonces</span></button>
+          <button class="wikiTab" type="button" data-clan-tab="members"><span>Membres</span><i id="clanAppsBadge" class="wikiHits"></i></button>
+          <button class="wikiTab" type="button" data-clan-tab="bank"><span>Banque</span></button>
+          <button class="wikiTab" type="button" data-clan-tab="bases"><span>Bases</span></button>
+          <button class="wikiTab" type="button" data-clan-tab="ranking"><span>Classement</span></button>
+          <button class="wikiTab" type="button" data-clan-tab="ranks"><span>Rangs</span></button>
+          <button class="wikiTab" type="button" data-clan-tab="diplo"><span>Diplomatie</span></button>
+          <button class="wikiTab" type="button" data-clan-tab="log"><span>Journal</span></button>
+        </nav>
+        <div class="wikiPages clanPages">
+          <div id="clanMotdBanner" class="clanMotdBanner" hidden>
+            <span class="clanMotdIcon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 10v4h3l6 4V6L7 10H4Z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+            </span>
+            <span class="clanMotdText"><b>Annonce du clan</b><span id="clanMotdBannerText"></span></span>
+            <button id="clanMotdClose" class="clanMotdClose" type="button" title="Masquer l'annonce (pour toi seulement)" aria-label="Masquer l'annonce">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>
+            </button>
+          </div>
+          <div id="clanStatus" class="clanStatus" role="status" hidden></div>
+
+          <div id="clanCreatePane" class="clanPaneGroup">
+            <div class="wikiPage active" data-browse-pane="join">
+              <section class="wikiCard wikiSpan">
+                <div class="wikiCardTitle">Tous les clans</div>
+                <div id="clanAllList"><div class="clanEmpty">Chargement…</div></div>
+                <p class="wikiNote">Une candidature est gratuite. Le chef ou un rang avec le droit Candidatures l'accepte.</p>
+              </section>
+            </div>
+            <div class="wikiPage" data-browse-pane="create">
+              <section class="wikiCard">
+                <div class="wikiCardTitle">Fonder un clan</div>
+                <form id="clanCreateForm" class="clanForm" autocomplete="off">
+                  <label class="wikiField clanField"><span>Nom</span>
+                    <input id="clanNameInput" type="text" placeholder="Nom libre (espaces et symboles acceptés)…" maxlength="64" autocomplete="off" /></label>
+                  <label class="wikiField clanField"><span>Tag</span>
+                    <input id="clanTagInput" type="text" placeholder="Tag de 5 caractères max…" maxlength="5" autocomplete="off" /></label>
+                  <label class="wikiField clanField"><span>Description</span>
+                    <input id="clanDescCreateInput" type="text" placeholder="Description du clan (250 max)…" maxlength="250" autocomplete="off" /></label>
+                  <button id="clanCreateBtn" class="clanPrimary" type="submit">Créer le clan · 300 000 crédits</button>
+                </form>
+              </section>
+              <section class="wikiCard">
+                <div class="wikiCardTitle">À savoir</div>
+                <div class="wikiText"><ul>
+                  <li>Fonder un clan coûte <b class="wikiGold">300 000</b> crédits.</li>
+                  <li><b>30 membres</b> maximum, un seul clan par pilote.</li>
+                  <li>Le tag (<b>5 caractères max</b>) est unique et s'affiche devant le pseudo de chaque membre.</li>
+                  <li>Le chef crée des rangs et choisit leurs droits : candidatures, exclusion, diplomatie, édition, banque.</li>
+                  <li>Tchat de clan : <kbd>/c</kbd> suivi du message.</li>
+                </ul></div>
+              </section>
+            </div>
+            <div class="wikiPage" data-browse-pane="ranking">
+              <section class="wikiCard wikiSpan" data-clan-ranking><div class="clanEmpty">Chargement…</div></section>
+            </div>
+          </div>
+
+          <div id="clanManagePane" class="clanPaneGroup" hidden>
+            <div class="wikiPage active" data-clan-pane="infos">
+              <section class="wikiCard">
+                <div class="wikiCardTitle">Fiche du clan</div>
+                <div id="clanInfoBox"><div class="clanEmpty">Chargement…</div></div>
+              </section>
+              <section class="wikiCard">
+                <div class="wikiCardTitle">Chiffres du clan</div>
+                <div id="clanStatTiles"></div>
+              </section>
+              <section class="wikiCard wikiSpan">
+                <div class="wikiCardTitle">Description</div>
+                <p id="clanDescCurrent" class="wikiText clanText">Aucune description.</p>
+                <form id="clanDescForm" class="clanInline" autocomplete="off" data-needs-right="edit">
+                  <input id="clanDescInput" type="text" placeholder="Description du clan (250 max)…" maxlength="250" autocomplete="off" />
+                  <button id="clanDescBtn" type="submit">Modifier</button>
+                </form>
+              </section>
+            </div>
+
+            <div class="wikiPage" data-clan-pane="news">
+              <section class="wikiCard wikiSpan">
+                <div class="wikiCardTitle">Annonce en cours</div>
+                <p id="clanMotdCurrent" class="wikiText clanText">Aucune annonce.</p>
+                <p class="wikiNote">Affichée en haut de la fenêtre clan. Chaque membre reçoit une notification en jeu à la publication ou à sa connexion.</p>
+              </section>
+              <section class="wikiCard wikiSpan" data-needs-right="edit">
+                <div class="wikiCardTitle">Publier une annonce</div>
+                <form id="clanMotdForm" class="clanForm" autocomplete="off">
+                  <input id="clanMotdInput" type="text" placeholder="Message affiché à tous les membres (300 max)…" maxlength="300" autocomplete="off" />
+                  <div class="clanInline">
+                    <button id="clanMotdBtn" class="clanPrimary" type="submit">Publier</button>
+                    <button id="clanMotdClear" type="button" class="danger">Retirer l'annonce en cours</button>
+                  </div>
+                </form>
+              </section>
+              <section class="wikiCard wikiSpan">
+                <div class="wikiCardTitle">Historique des annonces</div>
+                <div id="clanNewsList"><div class="clanEmpty">Aucune annonce publiée.</div></div>
+              </section>
+            </div>
+
+            <div class="wikiPage" data-clan-pane="members">
+              <section id="clanAppsBlock" class="wikiCard wikiSpan" hidden>
+                <div class="wikiCardTitle">Candidatures reçues</div>
+                <div id="clanAppsList"></div>
+              </section>
+              <section class="wikiCard wikiSpan">
+                <div class="wikiCardTitle">Membres</div>
+                <div class="wikiFilterRow">
+                  <label class="wikiField"><span>Trier par</span>
+                    <select id="clanMemberSort">
+                      <option value="rank">Grade</option>
+                      <option value="honor">Honneur</option>
+                      <option value="npc">Kills NPC</option>
+                      <option value="pvp">Kills PvP</option>
+                      <option value="online">En ligne</option>
+                      <option value="role">Rang du clan</option>
+                      <option value="joined">Ancienneté</option>
+                    </select>
+                  </label>
+                  <span id="clanOnlineCount" class="wikiCount"></span>
+                </div>
+                <div id="clanList"><div class="clanEmpty">Chargement…</div></div>
+              </section>
+            </div>
+
+            <div class="wikiPage" data-clan-pane="bank">
+              <section class="wikiCard">
+                <div class="wikiCardTitle">Solde de la banque</div>
+                <div class="clanBankHead"><strong id="clanBankBalance">0</strong><small>crédits</small></div>
+                <p class="wikiNote">Si le clan est dissous, la banque revient au chef.</p>
+              </section>
+              <section class="wikiCard">
+                <div class="wikiCardTitle">Déposer</div>
+                <form id="clanBankDepositForm" class="clanForm" autocomplete="off">
+                  <div class="clanInline">
+                    <input id="clanBankDepositInput" type="text" inputmode="numeric" placeholder="Montant (ex. 250k, 1.5M)…" autocomplete="off" />
+                    <button type="submit" class="clanPrimary">Déposer</button>
+                  </div>
+                  <div class="clanQuick" data-quick-target="clanBankDepositInput">
+                    <button type="button" data-quick="100000">100k</button>
+                    <button type="button" data-quick="1000000">1M</button>
+                    <button type="button" data-quick="10000000">10M</button>
+                    <button type="button" data-quick="100000000">100M</button>
+                  </div>
+                </form>
+              </section>
+              <section class="wikiCard wikiSpan" data-needs-right="bank">
+                <div class="wikiCardTitle">Distribuer à un membre</div>
+                <form id="clanBankWithdrawForm" class="clanInline" autocomplete="off">
+                  <select id="clanBankTarget" aria-label="Membre"></select>
+                  <input id="clanBankWithdrawInput" type="text" inputmode="numeric" placeholder="Montant…" autocomplete="off" />
+                  <button type="submit">Envoyer</button>
+                </form>
+                <p class="wikiNote">Chaque membre peut recevoir <b class="wikiGold">50 000 000</b> crédits par jour passé dans le clan, dès son arrivée. Ce qui n'est pas reçu reste disponible les jours suivants.</p>
+              </section>
+              <section class="wikiCard wikiSpan" data-needs-right="bank">
+                <div class="wikiCardTitle">Plafond de réception des membres</div>
+                <div id="clanBankQuota"></div>
+              </section>
+            </div>
+
+            <div class="wikiPage" data-clan-pane="bases">
+              <section class="wikiCard wikiSpan">
+                <div class="wikiCardTitle">Bonus des bases du clan</div>
+                <div id="clanBasesBonus"><div class="clanEmpty">Chargement…</div></div>
+                <p class="wikiNote">Chaque base tenue par le clan avec un module actif (posé, installé, en vie) ajoute son bonus à tous les membres, où qu'ils soient.</p>
+              </section>
+              <section class="wikiCard wikiSpan">
+                <div class="wikiCardTitle">Bases du clan</div>
+                <div id="clanBasesMine"><div class="clanEmpty">Chargement…</div></div>
+              </section>
+              <div id="clanBasesDetail" class="clanBasesDetail"></div>
+              <section id="clanBasesBuildingCard" class="wikiCard wikiSpan" hidden>
+                <div class="wikiCardTitle">En construction</div>
+                <div id="clanBasesBuilding"></div>
+              </section>
+            </div>
+
+            <div class="wikiPage" data-clan-pane="ranking">
+              <section class="wikiCard wikiSpan" data-clan-ranking><div class="clanEmpty">Chargement…</div></section>
+            </div>
+
+            <div class="wikiPage" data-clan-pane="ranks">
+              <section class="wikiCard wikiSpan">
+                <div class="wikiCardTitle">Nouveau rang</div>
+                <form id="clanRankCreateForm" class="clanInline" autocomplete="off">
+                  <input id="clanRankNameInput" type="text" placeholder="Nom du rang…" maxlength="20" autocomplete="off" />
+                  <button id="clanRankCreateBtn" type="submit">Créer</button>
+                </form>
+              </section>
+              <section class="wikiCard wikiSpan">
+                <div class="wikiCardTitle">Droits des rangs</div>
+                <div id="clanRanksList"><div class="clanEmpty">Chargement…</div></div>
+              </section>
+            </div>
+
+            <div class="wikiPage" data-clan-pane="diplo">
+              <section class="wikiCard wikiSpan" data-needs-right="diplo">
+                <div class="wikiCardTitle">Proposer par tag</div>
+                <form id="clanDiploForm" class="clanInline" autocomplete="off">
+                  <input id="clanDiploTagInput" type="text" placeholder="Tag du clan…" maxlength="5" autocomplete="off" />
+                  <select id="clanDiploKindSelect">
+                    <option value="nap">NAP</option>
+                    <option value="alliance">Alliance</option>
+                    <option value="war">Guerre</option>
+                  </select>
+                  <button id="clanDiploBtn" type="submit">Proposer</button>
+                </form>
+              </section>
+              <section class="wikiCard wikiSpan">
+                <div class="wikiCardTitle">Relations avec les autres clans</div>
+                <div id="clanDiploClans"><div class="clanEmpty">Chargement…</div></div>
+                <p class="wikiNote">La guerre est immédiate (100 jours max). NAP et alliance doivent être acceptés par l'autre clan.</p>
+              </section>
+            </div>
+
+            <div class="wikiPage" data-clan-pane="log">
+              <section class="wikiCard wikiSpan">
+                <div class="wikiCardTitle">Journal du clan</div>
+                <div id="clanLogList"><div class="clanEmpty">Chargement…</div></div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="centerMsg" class="panel">
+      <h2 id="centerTitle"></h2>
+      <p id="centerBody"></p>
+      <div class="btnHint" id="centerHint"></div>
+    </div>
+
+    <!-- ✅ Voile de mort : assombrit progressivement le monde (65 % max) -->
+    <div id="deathVeil" aria-hidden="true"></div>
+
+    <!-- ✅ Respawn overlay (ZONE ONLY) -->
+<div id="respawnOverlay" class="overlay" style="display:none;">
+  <div class="modal respawnModal" style="max-width: 980px;">
+    <div class="respawnHeader">
+      <img class="respawnLogo" src="ASSETS/UI/LOGO.png" alt="Hyperion Orbit" />
+      <div class="respawnHeaderTxt">
+        <h2>Vaisseau détruit</h2>
+        <p>Choisis ton lieu de réparation</p>
+      </div>
+    </div>
+    <div class="grid" style="grid-template-columns: repeat(3, 1fr); gap: 8px;">
+      <div class="shopItem" style="padding:14px; cursor:pointer;" id="respawnBaseBtn">
+        <h4>Réparée à la base</h4>
+        <button class="primaryBtn" style="width:100%;">Aller base</button>
+        <small class="respawnPrice free">Gratuit</small>
+        <small class="respawnCd" id="respawnBaseCd"></small>
+      </div>
+
+      <div class="shopItem" style="padding:14px; cursor:pointer;" id="respawnPortalBtn">
+        <h4>Réparée au portail</h4>
+        <button class="primaryBtn" style="width:100%;">Aller portail</button>
+        <small class="respawnPrice" id="respawnPortalPrice">50 000 crédits</small>
+        <small class="respawnCd" id="respawnPortalCd"></small>
+      </div>
+
+      <div class="shopItem" style="padding:14px; cursor:pointer;" id="respawnHereBtn">
+        <h4>Réparer sur place</h4>
+        <button class="primaryBtn" style="width:100%;">Réparer ici</button>
+        <small class="respawnPrice" id="respawnHerePrice">75 000 crédits</small>
+        <small class="respawnCd" id="respawnHereCd"></small>
+      </div>
+    </div>
+    <div id="respawnHint" class="respawnHint"></div>
+  </div>
+</div>
+
+
+<div id="ammoBar" class="panel interactive compactAmmoBar">
+  <div class="ammoBtn compactAmmoBtn" data-ammo="x1" id="btnX1" title="Munition X1">
+    <strong>X1</strong>
+    <small id="cntX1">∞</small>
+  </div>
+
+  <div class="ammoBtn compactAmmoBtn" data-ammo="x2" id="btnX2" title="Munition X2">
+    <strong>X2</strong>
+    <small id="cntX2">0</small>
+  </div>
+
+  <div class="ammoBtn compactAmmoBtn" data-ammo="x3" id="btnX3" title="Munition X3">
+    <strong>X3</strong>
+    <small id="cntX3">0</small>
+  </div>
+
+  <div class="ammoBtn compactAmmoBtn" data-ammo="x4" id="btnX4" title="Munition X4">
+    <strong>X4</strong>
+    <small id="cntX4">0</small>
+  </div>
+
+  <div class="ammoBtn compactAmmoBtn sabCompactBtn" data-ammo="sab" id="btnSAB" title="Munition SAB">
+    <strong>SAB</strong>
+    <small id="cntSAB">0</small>
+  </div>
+
+  <div class="ammoBtn compactAmmoBtn" data-ammo="x6" id="btnX6" title="Munition RSB-75 (X6)">
+    <strong>X6</strong>
+    <small id="cntX6">0</small>
+  </div>
+
+  <div class="ammoBtn compactAmmoBtn" data-ammo="rcb" title="Munition RCB-140">
+    <strong>RCB</strong>
+    <small>0</small>
+  </div>
+
+  <div class="ammoBtn compactAmmoBtn" data-ammo="cbo" title="Munition CBO-100">
+    <strong>CBO</strong>
+    <small>0</small>
+  </div>
+
+  <div class="ammoBtn compactAmmoBtn" data-ammo="job" title="Munition JOB-100">
+    <strong>JOB</strong>
+    <small>0</small>
+  </div>
+
+  <div class="ammoBtn compactAmmoBtn" data-ammo="rb" title="Munition RB-214">
+    <strong>RB</strong>
+    <small>0</small>
+  </div>
+
+  <div class="ammoBtn compactAmmoBtn" data-ammo="pib" title="Munition PIB-100">
+    <strong>PIB</strong>
+    <small>0</small>
+  </div>
+
+  <div class="ammoBtn compactAmmoBtn" data-ammo="idb" title="Munition IDB-125">
+    <strong>IDB</strong>
+    <small>0</small>
+  </div>
+
+  <div class="ammoBtn compactAmmoBtn" data-ammo="vb" title="Munition VB-142">
+    <strong>VB</strong>
+    <small>0</small>
+  </div>
+
+  <div class="ammoBtn compactAmmoBtn" data-ammo="emaa" title="Munition EMAA-20">
+    <strong>EMA</strong>
+    <small>0</small>
+  </div>
+
+  <div class="ammoBtn compactAmmoBtn" data-ammo="sbl" title="Munition SBL-100">
+    <strong>SBL</strong>
+    <small>0</small>
+  </div>
+
+  <div class="ammoBtn compactAmmoBtn" data-ammo="abl" title="Munition A-BL">
+    <strong>ABL</strong>
+    <small>0</small>
+  </div>
+
+  <div class="ammoBtn compactAmmoBtn" data-ammo="tent" title="Munition TENT-100">
+    <strong>TENT</strong>
+    <small>0</small>
+  </div>
+
+  <div class="ammoBtn compactAmmoBtn" data-ammo="ice" title="Munition ICE-100">
+    <strong>ICE</strong>
+    <small>0</small>
+  </div>
+
+  <div class="ammoDivider"></div>
+
+  <div class="ammoBtn skillBtn compactSkillBtn" data-skill="pulse" id="btnPulse" title="I.E.M">
+    <strong>IEM</strong>
+    <small id="pulsePct">PRET</small>
+    <small id="pulsePrice" class="skillPriceMini">30k</small>
+  </div>
+
+  <div class="ammoBtn skillBtn compactSkillBtn" data-skill="ish" id="btnIsh" title="I.S.H">
+    <strong>ISH</strong>
+    <small id="ishPct">PRET</small>
+    <small id="ishPrice" class="skillPriceMini">30k</small>
+  </div>
+
+  <div class="ammoBtn skillBtn compactSkillBtn" data-skill="cloak" id="btnCloak" title="CPU Camouflage CL04K-XL (30k par activation)">
+    <img src="ASSETS/CPU/CL04K_XL_100X100.png" alt="CL04K" draggable="false" style="width:26px;height:26px;object-fit:contain;">
+    <small id="cloakTxt">PRET</small>
+    <small id="cloakPrice" class="skillPriceMini">30k</small>
+  </div>
+
+  <div class="ammoBtn skillBtn compactSkillBtn" data-skill="smb" id="btnSmb" title="Mine SMB-01 (30k par activation)">
+    <img src="ASSETS/CONTROL_MENU/ammunition_mine_smb-01.png" alt="SMB-01" draggable="false" class="smbSkillIcon">
+    <small id="smbTxt">PRET</small>
+    <small id="smbPrice" class="skillPriceMini">30k</small>
+  </div>
+
+  <div class="ammoBtn skillBtn compactSkillBtn repairCompactBtn" data-skill="repair" id="btnRepair" title="Réparation">
+    <strong>REP</strong>
+    <small id="repairTxt">100%</small>
+  </div>
+</div>
+
+    <div id="portalOverlay">
+      <div id="portalCard">
+        <div class="title" id="portalTitle">Vague terminée</div>
+        <div class="sub" id="portalSub">Portail prêt — appuie sur <b>J</b> ou clique.</div>
+        <button id="nextWaveBtn">Passer à la vague suivante (J)</button>
+      </div>
+    </div>
+  </div>
+
+<div id="shopOverlay" class="profileOverlay shopOverlay" style="display:none;">
+  <div class="profileOverlayInner">
+
+    <div id="shopWindow" class="profileWindow shopWindow">
+
+      <div class="profileHeaderCard">
+        <div class="profileTabs" id="shopWindowTabs">
+          <button class="tabBtn active" data-shop="ammo">MUNITIONS LASERS</button>
+          <button class="tabBtn" data-shop="rockets">ROQUETTES</button>
+          <button class="tabBtn" data-shop="generators">GÉNÉRATEURS</button>
+          <button class="tabBtn" data-shop="lasers">CANONS LASERS</button>
+          <button class="tabBtn" data-shop="cpuExtras">EXTRAS</button>
+          <button class="tabBtn" data-shop="station">BASE DE COMBAT</button>
+          <button class="tabBtn" data-shop="boosters">BOOSTERS</button>
+          <button class="tabBtn" data-shop="ships">VAISSEAUX</button>
+          <button class="tabBtn" data-shop="designs">DESIGNS VAISSEAUX</button>
+          <button class="tabBtn" data-shop="drones">DRONES</button>
+          <button class="tabBtn" data-shop="formations">FORMATIONS</button>
+          <button class="tabBtn" data-shop="pets">P.E.T</button>
+          <button class="tabBtn" data-shop="petDesigns">DESIGNS P.E.T</button>
+          <button class="tabBtn" data-shop="petEquipment">GEARS & PROTOCOLES P.E.T</button>
+        </div>
+      </div>
+
+      <div class="profileMainCard">
+
+        <section id="shopWindowPanel" class="profilePanel active">
+          <div class="shopToolbar">
+            <div class="shopBalance">
+              <span>Crédits disponibles</span>
+              <strong id="shopWindowCredits">0</strong>
+            </div>
+          </div>
+
+          <div class="shopLayout">
+            <div id="shopWindowList" class="shopList"></div>
+
+            <div id="shopWindowPreview" class="shopPreview">
+              <div class="profileTile">
+                <h3>Choisis un item</h3>
+                <p>Clique un item à gauche pour voir les détails.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+    </div>
+
+  </div>
+</div>
+
+<div id="moduleWindow" class="panel modulePanel" style="display:none;">
+  <div class="profileHeaderCard">
+    <div class="profileTabs" id="moduleWindowTabs">
+      <button class="tabBtn active" data-module-tab="extras" type="button">MODULES</button>
+      <button class="tabBtn" data-module-tab="history" type="button">HISTORIQUE</button>
+      <button class="tabBtn" data-module-tab="proba" type="button">PROBABILITÉS</button>
+      <button class="tabBtn" data-module-tab="advisor" type="button">COMPARATEUR</button>
+    </div>
+  </div>
+  <div class="profileMainCard">
+    <section class="profilePanel active">
+      <div class="shopToolbar">
+        <div class="extrasRouletteCost" id="extrasRouletteCost"></div>
+        <div class="extrasRouletteCost" id="moduleHistoryHeadRight" style="display:none;"></div>
+        <div class="shopBalance">
+          <span>Crédits disponibles</span>
+          <strong id="moduleWindowCredits">0</strong>
+        </div>
+      </div>
+      <div class="shopLayout extrasMode">
+        <div id="moduleWindowList" class="shopList"></div>
+        <div id="moduleWindowPreview" class="shopPreview"></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div id="upgradeWindow" class="panel tdmPanel upgradePanel" style="display:none;">
+  <div class="tdmBody upgBody">
+    <nav class="tdmTabs" aria-label="Catégories d'amélioration">
+      <button class="tdmTab active" data-upg-filter="all" type="button">Tout</button>
+      <button class="tdmTab" data-upg-filter="laser" type="button">Canons lasers</button>
+      <button class="tdmTab" data-upg-filter="gen" type="button">Générateurs</button>
+      <div class="upgBalance"><span>Crédits disponibles</span><strong id="upgCredits">0</strong></div>
+    </nav>
+    <div id="upgList" class="tdmSections"></div>
+    <div id="upgDetail" class="upgDetail"></div>
+  </div>
+</div>
+
+<div id="hangarOverlay" class="profileOverlay hangarOverlay" style="display:none;">
+  <div class="profileOverlayInner">
+
+    <div id="hangarWindow" class="profileWindow hangarWindow">
+
+      <div class="profileMainCard">
+
+        <section id="hangarWindowPanel" class="profilePanel active">
+          <div class="hangarWorkspace">
+            <div id="hangarGrid" class="profileGrid"></div>
+          </div>
+        </section>
+
+      </div>
+
+    </div>
+
+  </div>
+</div>
+
+<div id="toastContainer" class="toastContainer"></div>
+
+<div id="confirmOverlay" style="
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.75);
+  backdrop-filter: blur(8px);
+  display: none;
+  place-items: center;
+  z-index: 99998;
+">
+  <div style="
+    width: min(480px, 94vw);
+    background: linear-gradient(135deg, rgba(10,12,28,0.98), rgba(5,8,20,0.98));
+    border: 1px solid rgba(0,217,255,0.3);
+    border-radius: 18px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.7), 0 0 100px rgba(0,217,255,0.2);
+    padding: 24px;
+  ">
+    <h3 id="confirmTitle" style="font-size: 20px; font-weight: 900; margin-bottom: 12px; color: #00d9ff;"></h3>
+    <p id="confirmMessage" style="font-size: 14px; color: rgba(232,244,255,0.8); margin-bottom: 20px; line-height: 1.6;"></p>
+
+    <div style="display: flex; gap: 12px; justify-content: flex-end;">
+      <button id="confirmCancel" class="secondary">❌ Annuler</button>
+      <button id="confirmOk" class="primary">✅ Confirmer</button>
+    </div>
+  </div>
+</div>
+
+<!-- ✅ Gestionnaire de fenêtres en jeu -->
+<script src="./UI/UI_WINDOW_MANAGER.js?v=css-width-2"></script>
+
+  <script type="module" src="./PUBLIC/PROFILE.js?v=i18n-en-2"></script>
+  <script type="module" src="./SRC/MAIN.js?v=forge-3"></script>
+<div id="ggFrenzyTip" class="ggFrenzyTip" role="tooltip" hidden><strong>Mode Frénésie</strong><span>Tous les NPC de la gate sont deux fois plus rapides.</span><span>Les vagues s'enchaînent toutes seules : plus besoin de repasser par les portails du milieu.</span><span>Pas de portail de retour entre deux vagues : désactive le mode avant la fin d'une vague pour pouvoir sortir.</span><span>Récompenses inchangées. Indisponible pour Kronos, Eternal et Awakened.</span></div>
+</body>
+</html>
