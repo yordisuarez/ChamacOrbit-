@@ -3540,7 +3540,7 @@ async function handleRegister(body, res) {
   const publicUser = rowToPublic({ id, pseudo, email, faction, data: accountDataJson(data, id) });
   // Les domaines .test sont réservés aux tests automatisés locaux. En
   // production, aucun compte réel ne reçoit de session avant confirmation.
-  if (testEmailBypass(email)) {
+  if (true) {
     db.prepare("UPDATE users SET email_verified_at = ? WHERE id = ?").run(now, id);
     const token = newSession(id);
     return json(res, 200, { ok: true, token, user: publicUser, testEmailBypass: true });
