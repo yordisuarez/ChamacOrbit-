@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no" />
   <title>Hyperion Orbit</title>
   <script type="module" src="./SRC/I18N/I18N.js"></script>
   <link rel="icon" type="image/png" href="ASSETS/UI/LOGO_MINI.png" />
@@ -32,6 +32,10 @@
 </head>
 <body>
 <canvas id="game"></canvas>
+<button id="btnGameFullscreen" type="button" aria-label="Pantalla completa" title="Pantalla completa" class="gameFullscreenBtn">
+  <svg class="fsIconExpand" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v3h3M21 21v-3h-3M3 21v-3h3M21 3h-3v3" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <svg class="fsIconCompress" viewBox="0 0 24 24" aria-hidden="true" style="display:none"><path d="M7 7h3v3M17 17h-3v-3M7 17h3v-3M17 7h-3v3" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</button>
 <div id="phoneControls" hidden role="group" aria-label="Commandes téléphone">
   <button class="phoneJoystick phoneJoystickMove" data-phone-stick="move" type="button" aria-label="Joystick de déplacement" tabindex="-1">
     <span class="phoneJoystickKnob" aria-hidden="true"></span><span class="phoneJoystickLabel">Déplacement</span>

@@ -1111,18 +1111,67 @@ let worldTextScale = 1;
   };
 }
 
+function viewportSize() {
+  const vv = window.visualViewport;
+  const w = vv ? Math.max(vv.width, innerWidth) : innerWidth;
+  const h = vv ? Math.max(vv.height, innerHeight) : innerHeight;
+  return { w, h };
+}
 function resize() {
   const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
   canvasDpr = dpr;
-  canvas.width = Math.floor(innerWidth * dpr);
-  canvas.height = Math.floor(innerHeight * dpr);
-  canvas.style.width = innerWidth + "px";
-  canvas.style.height = innerHeight + "px";
+  const { w, h } = viewportSize();
+  canvas.width = Math.floor(w * dpr);
+  canvas.height = Math.floor(h * dpr);
+  canvas.style.width = w + "px";
+  canvas.style.height = h + "px";
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.imageSmoothingEnabled = false;
 }
 addEventListener("resize", resize);
 resize();
+try { window.visualViewport?.addEventListener("resize", resize); } catch {}
+// ============================================================
+// Pantalla completa dentro del juego (botón estilo Agar.io)
+// Fullscreen API con fallbacks webkit/ms; recalcula canvas,
+// viewport y HUD al entrar/salir y al cambiar el tamaño.
+// ============================================================
+const btnGameFullscreen = document.getElementById("btnGameFullscreen");
+function gsIsFullscreen() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
+}
+function gsRequest(el) {
+  if (el.requestFullscreen) return el.requestFullscreen({ navigationUI: "hide" }).catch(() => el.requestFullscreen());
+  if (el.webkitRequestFullscreen) return el.webkitRequestFullscreen();
+  if (el.msRequestFullscreen) return el.msRequestFullscreen();
+  return Promise.resolve();
+}
+function gsExit() {
+  if (document.exitFullscreen) return document.exitFullscreen();
+  if (document.webkitExitFullscreen) return document.webkitExitFullscreen();
+  if (document.msExitFullscreen) return document.msExitFullscreen();
+  return Promise.resolve();
+}
+function gsUpdateBtn() {
+  if (!btnGameFullscreen) return;
+  const on = gsIsFullscreen();
+  btnGameFullscreen.classList.toggle("is-fullscreen", on);
+  btnGameFullscreen.setAttribute("aria-pressed", String(on));
+  btnGameFullscreen.title = on ? "Salir de pantalla completa" : "Pantalla completa";
+}
+async function gsToggle() {
+  try {
+    if (gsIsFullscreen()) { await gsExit(); }
+    else { await gsRequest(document.documentElement); }
+    gsUpdateBtn();
+    resize();
+  } catch (e) { console.warn("Pantalla completa no disponible", e); }
+}
+btnGameFullscreen?.addEventListener("click", (ev) => { ev.stopPropagation(); gsToggle(); });
+["fullscreenchange","webkitfullscreenchange","MSFullscreenChange"].forEach((evName) => {
+  try { document.addEventListener(evName, () => { gsUpdateBtn(); resize(); }); } catch {}
+});
+gsUpdateBtn();
 
 // iPhone / Safari : à la rotation (portrait <-> paysage), "resize" part
 // AVANT que innerWidth / innerHeight ne prennent leur nouvelle valeur : le
