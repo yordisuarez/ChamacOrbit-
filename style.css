@@ -29802,3 +29802,53 @@ html body #shopOverlay #shopWindowList .shopGroupHeader {
   flex: 1 1 100% !important;
   max-width: none !important;
 }
+
+/* Tienda final: 8 tarjetas por fila + compra en ventana emergente */
+html body #shopOverlay .shopLayout { display: block !important; height: 100% !important; }
+html body #shopOverlay #shopWindowList {
+  display: grid !important;
+  grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  height: 100% !important;
+  overflow-y: auto !important;
+  align-content: start !important;
+}
+html body #shopOverlay #shopWindowList > * {
+  flex: none !important;
+  width: auto !important;
+  max-width: none !important;
+  min-width: 0 !important;
+}
+html body #shopOverlay #shopWindowList .shopGroupHeader { grid-column: 1 / -1 !important; }
+html body #shopOverlay #shopWindowList .shopRow img {
+  width: min(72px, 80%) !important;
+  height: auto !important;
+  aspect-ratio: 1 !important;
+  object-fit: contain !important;
+}
+html body #shopOverlay #shopWindowPreview {
+  display: none !important;
+  position: fixed !important;
+  left: 50% !important;
+  top: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  width: min(420px, calc(100vw - 32px)) !important;
+  max-height: calc(100dvh - 32px) !important;
+  overflow-y: auto !important;
+  z-index: 10050 !important;
+  background: #06182a !important;
+  border: 1px solid rgba(0,220,255,.65) !important;
+  border-radius: 14px !important;
+  padding: 18px !important;
+  box-shadow: 0 24px 80px rgba(0,0,0,.8) !important;
+}
+html body #shopOverlay #shopWindowPreview.shopPopupOpen { display: block !important; }
+#shopPopupClose {
+  position: absolute; right: 10px; top: 8px; z-index: 2;
+  width: 34px; height: 34px; border-radius: 50%;
+  background: rgba(0,0,0,.55); color: #fff; border: 1px solid rgba(0,220,255,.6);
+  font-size: 18px; cursor: pointer;
+}
+@media (max-width: 760px) {
+  html body #shopOverlay #shopWindowList { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+}
