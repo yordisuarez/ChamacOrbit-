@@ -28,7 +28,7 @@
     // Fenêtre de départ à chaque refresh : pas de bypass session (la classe
     // orbitSessionReady n'est plus posée, l'overlay reste visible avec DÉPART).
     </script>
-  <link rel="stylesheet" href="style.css?v=chamac-5" />
+  <link rel="stylesheet" href="style.css?v=chamac-6" />
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -1803,6 +1803,7 @@
       if(preview.querySelector('button')){ ensureClose(); preview.classList.add('shopPopupOpen'); }
     },60);
   });
+  var tabs=document.getElementById('shopWindowTabs'); if(tabs) tabs.addEventListener('click',close);
   document.addEventListener('keydown',function(e){ if(e.key==='Escape') close(); });
 })();
 </script>

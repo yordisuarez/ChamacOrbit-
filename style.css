@@ -29852,3 +29852,17 @@ html body #shopOverlay #shopWindowPreview.shopPopupOpen { display: block !import
 @media (max-width: 760px) {
   html body #shopOverlay #shopWindowList { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
 }
+
+/* Emergente con fondo + categorias en 2 filas visibles */
+html body #shopOverlay #shopWindowPreview,
+html body #shopOverlay #shopWindowPreview .profileTile,
+html body #shopOverlay #shopWindowPreview > div {
+  background: #06182a !important;
+}
+html body #shopOverlay .profileHeaderCard { max-height: none !important; }
+html body #shopOverlay #shopWindowTabs {
+  flex-wrap: wrap !important;
+  overflow: visible !important;
+  row-gap: 6px !important;
+}
+html body #shopOverlay #shopWindowTabs .tabBtn { flex: 1 1 auto !important; }
