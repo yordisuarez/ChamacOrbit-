@@ -10478,6 +10478,7 @@ const DEFAULT_KEYBINDS = {
   petToggle: "KeyE",
   petCombat: "KeyR",
   botToggle: "KeyX",
+  selectEnemy: "KeyQ",
 };
 
 // Volumes par défaut réglés par le joueur (ne pas remettre à 50).
@@ -11035,6 +11036,7 @@ const KEYBIND_LABELS = {
   petToggle: "Activation / Désactivation du P.E.T",
   petCombat: "Activation du P.E.T + combat",
   botToggle: "Start / Stop Bot",
+  selectEnemy: "Seleccionar enemigo cercano",
 };
 
 function getKeybind(action) {
@@ -25731,6 +25733,20 @@ function activatePetCombatByKey() {
   showToast("P.E.T activé — mode combat", 1.5);
 }
 
+
+function selectNearestEnemyByKey() {
+  if (!started || player.dead) return;
+  const locked = Target.get();
+  const candidates = spatialNpcsNear(player.x, player.y, Math.max(playerRange, 900))
+    .filter(e => e && e.hp > 0 && !e.isPetTarget && shouldDetectNpc(player, e, NPC_SENSOR_RANGES.visibility, locked))
+    .sort((a, b) => dist2(player.x, player.y, a.x, a.y) - dist2(player.x, player.y, b.x, b.y));
+  if (!candidates.length) { showToast("Sin enemigos cerca", 1.2); return; }
+  const idx = candidates.indexOf(locked);
+  const next = candidates[(idx + 1) % candidates.length];
+  Target.set(next);
+  try { botNotifyManual(); } catch {}
+}
+
 function triggerBoundCommand(code, repeat = false) {
     keyboard.keyDown(code, repeat);
     if (repeat) return;
@@ -25780,6 +25796,11 @@ function triggerBoundCommand(code, repeat = false) {
 
     if (isKeybind("petCombat", code)) {
       activatePetCombatByKey();
+      return;
+    }
+
+    if (isKeybind("selectEnemy", code)) {
+      selectNearestEnemyByKey();
       return;
     }
 
