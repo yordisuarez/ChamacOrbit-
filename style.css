@@ -29654,3 +29654,20 @@ html body .gameWindow .panelBody {
   -webkit-overflow-scrolling: touch;
   min-height: 0 !important;
 }
+
+/* Tienda/menus en telefono: ventana completa y joysticks fuera del camino */
+@media (pointer: coarse) {
+  html body #shopOverlay #shopWindow.gameWindow {
+    width: calc(100vw - 12px) !important;
+    height: calc(100dvh - 12px) !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    grid-template-columns: 150px minmax(0, 1fr) !important;
+  }
+  html body #shopOverlay #shopWindow.gameWindow:not(.floating) {
+    left: 6px !important;
+    top: 6px !important;
+  }
+  html body:has(.profileOverlay[style*="block"]) #phoneControls { display: none !important; }
+  html body #shopOverlay, html body #shopOverlay * { pointer-events: auto !important; }
+}

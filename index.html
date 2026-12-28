@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no" />
-  <title>Hyperion Orbit</title>
+  <title>ChamacOrbit</title>
   <script type="module" src="./SRC/I18N/I18N.js"></script>
   <link rel="icon" type="image/png" href="ASSETS/UI/LOGO_MINI.png" />
     <script>
@@ -80,7 +80,6 @@
 <div id="orbitNotifications" class="orbitNotifications" aria-live="polite"></div>
 
 <div id="loadingOverlay" class="loadingOverlay" role="dialog" aria-modal="true" aria-labelledby="loadingTitle">
-  <img class="loadingLogo" src="/PUBLIC/IMAGES/1797031538775.jpg" alt="" draggable="false" onload="this.classList.add('isLoaded')" onerror="this.classList.add('isLoaded')" />
   <div class="loadingBottom">
     <div class="loadingPanel">
       <h1 id="loadingTitle">Chargement du jeu</h1>
@@ -128,7 +127,6 @@
 
 <div id="linkOverlay" class="linkOverlay" role="alertdialog" aria-live="assertive" style="display:none;">
   <div class="linkBox">
-    <img class="linkLogo" src="ASSETS/UI/LOGO.png" alt="Hyperion Orbit" draggable="false" />
     <h2>Connexion perdue</h2>
     <p data-link-label>Reconnexion…</p>
     <div class="linkSpin" aria-hidden="true"></div>
@@ -137,7 +135,6 @@
 
 <div id="kickOverlay" class="linkOverlay" role="alertdialog" aria-live="assertive" style="display:none;">
   <div class="linkBox">
-    <img class="linkLogo" src="ASSETS/UI/LOGO.png" alt="Hyperion Orbit" draggable="false" />
     <h2 class="kickTitle" data-kick-title>Exclu par l'administrateur</h2>
     <p data-kick-reason>Comportement inapproprié.</p>
     <button id="kickReloadBtn" class="kickReloadBtn" type="button" onclick="location.reload()">Se reconnecter</button>
@@ -1477,7 +1474,6 @@
 <div id="respawnOverlay" class="overlay" style="display:none;">
   <div class="modal respawnModal" style="max-width: 980px;">
     <div class="respawnHeader">
-      <img class="respawnLogo" src="ASSETS/UI/LOGO.png" alt="Hyperion Orbit" />
       <div class="respawnHeaderTxt">
         <h2>Vaisseau détruit</h2>
         <p>Choisis ton lieu de réparation</p>

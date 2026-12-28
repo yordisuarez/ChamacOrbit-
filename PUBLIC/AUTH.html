@@ -46,7 +46,7 @@
     .space{
       position: fixed;
       inset: 0;
-      background: url('/PUBLIC/IMAGES/1797031538775.jpg') center center / cover no-repeat;
+      background: radial-gradient(ellipse at 50% 35%, #0a2a44 0%, #050814 65%);
       z-index: 0;
     }
     .space::after{
@@ -108,7 +108,7 @@
       content: '';
       position: absolute;
       inset: -40px;
-      background: url('/PUBLIC/IMAGES/1797031538775.jpg') center center / cover no-repeat fixed;
+      background: radial-gradient(ellipse at 50% 35%, #0a2a44 0%, #050814 65%) fixed;
       filter: blur(14px);
     }
     .authGlass::after{
@@ -389,7 +389,6 @@
   <div class="space"></div>
 
   <main class="shell">
-    <img class="brand" src="/ASSETS/UI/LOGO.png" width="1774" height="887" alt="ChamacOrbit" draggable="false" fetchpriority="high" />
 
     <div class="auth">
       <div class="authGlass" aria-hidden="true"></div>
