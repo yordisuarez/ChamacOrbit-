@@ -263,8 +263,19 @@ export function createPhoneControls(root, { onMoveStart = () => {}, onMoveStop =
   const cancel = () => { for (const side of sides) layoutEditing ? endLayoutDrag(side) : end(side); };
   const doc = root.ownerDocument, view = doc.defaultView;
   view.addEventListener('blur', cancel);
-  view.addEventListener('resize', () => { cancel(); queueLayout(); });
+  view.addEventListener('resize', queueLayout); // Chrome Android dispara resize al ocultar su barra: no cancelar el dedo
   doc.addEventListener('visibilitychange', () => { if (doc.hidden) cancel(); });
+
+  // Respaldo: si el navegador pierde la captura, el dedo sigue mandando.
+  doc.addEventListener('pointermove', event => {
+    const side = sides.find(item => item.pointerId === event.pointerId);
+    if (!side || layoutEditing) return;
+    event.preventDefault(); position(side, event);
+  }, { passive: false });
+  doc.addEventListener('pointerup', event => {
+    const side = sides.find(item => item.pointerId === event.pointerId);
+    if (side && !layoutEditing) { position(side, event); end(side, true); }
+  }, { passive: false });
 
   const dock = doc.getElementById?.('ammoBar'), palette = dock?.querySelector('.actionPalette');
   const dockToggle = dock?.querySelector('.actionPaletteToggle');

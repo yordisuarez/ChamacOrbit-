@@ -1167,7 +1167,12 @@ async function gsToggle() {
     resize();
   } catch (e) { console.warn("Pantalla completa no disponible", e); }
 }
-btnGameFullscreen?.addEventListener("click", (ev) => { ev.stopPropagation(); gsToggle(); });
+let gsLastTap = 0;
+btnGameFullscreen?.addEventListener("pointerdown", (ev) => {
+  ev.preventDefault(); ev.stopPropagation();
+  const now = Date.now(); if (now - gsLastTap < 500) return; gsLastTap = now;
+  gsToggle();
+}, { passive: false });
 ["fullscreenchange","webkitfullscreenchange","MSFullscreenChange"].forEach((evName) => {
   try { document.addEventListener(evName, () => { gsUpdateBtn(); resize(); }); } catch {}
 });

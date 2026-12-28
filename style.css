@@ -29531,3 +29531,23 @@ html body #botWindow.botCompact .botCompactTime {
   border-color: rgba(61,255,154,.55);
   background: linear-gradient(135deg, rgba(20,140,90,.45), rgba(8,60,40,.4));
 }
+
+/* Ajustes: scroll tactil real + boton pantalla completa siempre visible */
+#settingsWindow { max-height: calc(100dvh - 16px) !important; }
+#settingsWindow .settingsBody { height: 100%; min-height: 0; }
+#settingsWindow .settingsPage {
+  min-height: 0;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  touch-action: pan-y !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+.gameFullscreenBtn {
+  position: fixed !important;
+  top: calc(10px + env(safe-area-inset-top, 0px)) !important;
+  right: calc(10px + env(safe-area-inset-right, 0px)) !important;
+  z-index: 9999 !important;
+  background: rgba(0,0,0,.72) !important;
+  border: 2px solid rgba(124,240,255,.85) !important;
+}
