@@ -9,7 +9,7 @@ const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || "");
 const bucket = String(process.env.SUPABASE_DB_BUCKET || "chamacorbit-db");
 const enabled = Boolean(url && key && bucket);
 const objectUrl = `${url}/storage/v1/object/${encodeURIComponent(bucket)}/orbit.db`;
-const headers = { apikey: key, authorization: `Bearer ${key}` };
+const headers = key.startsWith("sb_secret_") ? { apikey: key } : { apikey: key, authorization: `Bearer ${key}` };
 
 export async function restoreDbFromSupabase(dbPath) {
   if (!enabled) return false;
