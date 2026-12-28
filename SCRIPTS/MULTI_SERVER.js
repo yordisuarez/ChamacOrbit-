@@ -6,6 +6,7 @@ import { readFile, stat, mkdir, writeFile, rename } from "node:fs/promises";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { randomBytes, timingSafeEqual } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import { WebSocketServer } from "ws";
 import { discordWebhookUrl, startDiscordAnnounce } from "./DISCORD_ANNOUNCE.js";
 import { ZoneNpcSim, syncHitacSnowEvent, syncSundayEvent, syncWinterEvent } from "./NPC_ROOM.js";
@@ -1747,26 +1748,34 @@ const server = createServer(async (request, response) => {
     if (file !== root && !file.startsWith(`${root}\\`) && !file.startsWith(`${root}/`)) throw new Error("Invalid path");
     const info = await stat(file);
     if (!info.isFile()) throw new Error("Not a file");
-    const etag = `W/"${info.size.toString(16)}-${info.mtimeMs.toString(16)}"`;
-    response.setHeader("etag", etag);
     const extension = extname(file).toLowerCase();
-    // index.html et ses modules doivent toujours provenir du même déploiement.
-    // `no-cache` autorisait encore leur stockage et certains navigateurs/proxys
-    // reprenaient alors une ancienne interface après une reconnexion.
-    const cacheControl = extension === ".html" || extension === ".js" || extension === ".css"
+    const compressible = [".html", ".js", ".css", ".json", ".svg"].includes(extension);
+    const useGzip = compressible && info.size > 1024 && /\bgzip\b/.test(request.headers["accept-encoding"] || "");
+    const etag = `W/"${info.size.toString(16)}-${info.mtimeMs.toString(16)}${useGzip ? "-gz" : ""}"`;
+    response.setHeader("etag", etag);
+    const cacheControl = extension === ".html"
       ? "no-store"
-      : "no-cache";
+      : [".js", ".css", ".json"].includes(extension)
+        ? "no-cache"
+        : "public, max-age=604800, stale-while-revalidate=86400";
     response.setHeader("cache-control", cacheControl);
     if (request.headers["if-none-match"]?.split(/\s*,\s*/).includes(etag)) {
       response.writeHead(304);
       response.end();
       return;
     }
-    response.writeHead(200, {
-      "content-type": mimeTypes[extname(file).toLowerCase()] || "application/octet-stream",
+    const headers = {
+      "content-type": mimeTypes[extension] || "application/octet-stream",
       "cache-control": cacheControl,
-    });
-    response.end(request.method === "HEAD" ? undefined : await readFile(file));
+    };
+    if (useGzip) {
+      headers["content-encoding"] = "gzip";
+      headers.vary = "accept-encoding";
+    }
+    response.writeHead(200, headers);
+    if (request.method === "HEAD") { response.end(); return; }
+    const body = await readFile(file);
+    response.end(useGzip ? gzipSync(body, { level: 6 }) : body);
   } catch {
     response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
     response.end("Fichier introuvable");
