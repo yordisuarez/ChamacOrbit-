@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-const url = String(process.env.SUPABASE_URL || "").replace(/\/$/, "");
+const url = String(process.env.SUPABASE_URL || "").replace(/\/rest\/v1\/?$/, "").replace(/\/$/, "");
 const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || "");
 const bucket = String(process.env.SUPABASE_DB_BUCKET || "chamacorbit-db");
 const enabled = Boolean(url && key && bucket);
