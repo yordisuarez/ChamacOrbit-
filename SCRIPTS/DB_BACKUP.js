@@ -4,9 +4,10 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-const url = String(process.env.SUPABASE_URL || "").replace(/\/rest\/v1\/?$/, "").replace(/\/$/, "");
-const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || "");
-const bucket = String(process.env.SUPABASE_DB_BUCKET || "chamacorbit-db");
+const clean = (v) => String(v || "").replace(/[^\x21-\x7E]/g, "");
+const url = clean(process.env.SUPABASE_URL).replace(/\/rest\/v1\/?$/, "").replace(/\/$/, "");
+const key = clean(process.env.SUPABASE_SERVICE_ROLE_KEY);
+const bucket = clean(process.env.SUPABASE_DB_BUCKET) || "chamacorbit-db";
 const enabled = Boolean(url && key && bucket);
 const objectUrl = `${url}/storage/v1/object/${encodeURIComponent(bucket)}/orbit.db`;
 const headers = key.startsWith("sb_secret_") ? { apikey: key } : { apikey: key, authorization: `Bearer ${key}` };
