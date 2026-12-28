@@ -29551,3 +29551,64 @@ html body #botWindow.botCompact .botCompactTime {
   background: rgba(0,0,0,.72) !important;
   border: 2px solid rgba(124,240,255,.85) !important;
 }
+
+/* Ajustes: toda la pagina hace scroll con el dedo, en cualquier orientacion */
+html body #settingsWindow .settingsPage[data-settings-page] {
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  touch-action: pan-y !important;
+  -webkit-overflow-scrolling: touch;
+}
+html body #settingsWindow .settingsPage[data-settings-page] .settingsCardGrid { height: auto !important; }
+html body #settingsWindow .settingsPage[data-settings-page] .settingsCol,
+html body #settingsWindow .settingsPage[data-settings-page] .settingsColScroll {
+  overflow: visible !important;
+  max-height: none !important;
+}
+html body #settingsWindow .settingsBody * { touch-action: pan-y !important; }
+
+/* Tienda en telefono: fondo opaco y scroll tactil en categorias y articulos */
+html body #shopOverlay #shopWindow {
+  background: #04101d !important;
+  opacity: 1 !important;
+}
+html body #shopOverlay .profileHeaderCard,
+html body #shopOverlay .profileMainCard { background: #06182a !important; }
+html body #shopOverlay #shopWindowTabs {
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  touch-action: pan-y !important;
+  -webkit-overflow-scrolling: touch;
+}
+html body #shopOverlay #shopWindowList,
+html body #shopOverlay #shopWindowPreview {
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  touch-action: pan-y !important;
+  -webkit-overflow-scrolling: touch;
+  min-height: 0 !important;
+}
+html body #shopOverlay #shopWindowPanel .shopLayout { min-height: 0 !important; }
+html body #shopOverlay * { touch-action: pan-y !important; }
+
+/* HUD telefono compacto: botones mas pequenos y ping legible */
+@media (pointer: coarse) {
+  html body .phoneActionLauncher {
+    grid-template-columns: repeat(2, 46px) !important;
+    gap: 7px !important;
+    right: calc(10px + env(safe-area-inset-right, 0px)) !important;
+    bottom: calc(196px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  html body .phoneActionLauncher button { width: 46px !important; height: 46px !important; }
+  html body .phoneActionPrimaryIcon { width: 34px !important; height: 34px !important; }
+  html body .phoneActionTray > button,
+  html body .phoneActionTray > [data-action-id] { width: 44px !important; height: 44px !important; }
+  html body #fpsOverlay {
+    top: calc(6px + env(safe-area-inset-top, 0px)) !important;
+    right: calc(64px + env(safe-area-inset-right, 0px)) !important;
+    font-size: 10px !important;
+    background: rgba(4,16,29,.75) !important;
+    padding: 3px 8px !important;
+    border-radius: 8px !important;
+  }
+}
