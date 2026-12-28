@@ -19102,7 +19102,7 @@ function resolvePlayerWalls() {
 // ============================================================
 // Image loader (queue + cache) ✅ anti-freeze
 // ============================================================
-const IMG = createImageLoader({ concurrency: 12 });
+const IMG = createImageLoader({ concurrency: 24 });
 const loadImage = IMG.load;
 const getCachedImage = IMG.getCached;
 const isImgReady = IMG.isReady;
@@ -51628,7 +51628,7 @@ async function prepareGameAssets() {
       loadImage(currentMapBackgroundSrc(), { priority: true }),
     ];
     const backgroundLoaders = [];
-    const queueBackground = (loader) => { backgroundLoaders.push(loader); };
+    const queueBackground = (loader, delay = 0) => { backgroundLoaders.push({ loader, delay }); };
     for (const entry of rules?.waveBackgrounds || []) {
       if (entry?.src) jobs.push(loadImage(entry.src, { priority: true }));
     }
@@ -51639,20 +51639,20 @@ async function prepareGameAssets() {
     queueBackground(() => (collectOwnedDroneSpriteJobs()));
     // Les autres bases sont préparées après DÉPART par startGame.
     // Les effets de combat et high-tech sont prêts avant l'entrée en jeu.
-    queueBackground(() => ([ensureLaserLoaded(), ensureExplosionLoaded(), ensureShipDamageLoaded(), ensureLaserDamageLoaded()]));
+    queueBackground(() => ([ensureLaserLoaded(), ensureExplosionLoaded(), ensureShipDamageLoaded(), ensureLaserDamageLoaded()]), 3000);
     // Icones du dock + FX des techs prets des l'entree (pas de clignotement
     // au premier affichage) : petits fichiers, chargement bloquant.
     try {
-      for (const src of actionDockIconUrls()) queueBackground(() => ([loadImage(src)]));
+      for (const src of actionDockIconUrls()) queueBackground(() => ([loadImage(src)]), 3000);
     } catch {}
-    queueBackground(() => ([ensureShieldShimmerLoaded(), ensureSlowFxLoaded(), ensureIceFxLoaded(), ensureRepairOrbitLoaded()]));
-    queueBackground(() => ([ensurePulseFxLoaded(), ensureInstaShieldLoaded(), ensureSmbFxLoaded()]));
+    queueBackground(() => ([ensureShieldShimmerLoaded(), ensureSlowFxLoaded(), ensureIceFxLoaded(), ensureRepairOrbitLoaded()]), 3000);
+    queueBackground(() => ([ensurePulseFxLoaded(), ensureInstaShieldLoaded(), ensureSmbFxLoaded()]), 3000);
     // Auras tech restaurées après refresh (Energy Leech...) : boucle
     // LIFE_STEAL + volée VOL_DE_VIE prêtes dès l'entrée, sinon l'effet
     // actif met plusieurs secondes à se réafficher image par image.
     try {
-      for (let f = 1; f <= 30; f++) queueBackground(() => ([loadImage(`ASSETS/LIFE_STEAL/${f}.png`)]));
-      queueBackground(() => ([loadImage("ASSETS/VOL_DE_VIE_EFFET_INVERSE/1.png")]));
+      for (let f = 1; f <= 30; f++) queueBackground(() => ([loadImage(`ASSETS/LIFE_STEAL/${f}.png`)]), 3000);
+      queueBackground(() => ([loadImage("ASSETS/VOL_DE_VIE_EFFET_INVERSE/1.png")]), 3000);
     } catch {}
     queueBackground(() => (preloadCollectables()));
     queueBackground(() => (preloadSafeModuleSprites(rules, WORLD)));
@@ -51674,7 +51674,7 @@ async function prepareGameAssets() {
     }, { freezeTotal: true });
     await Promise.allSettled(jobs);
     // Entrada rapida: el resto sigue en segundo plano ya dentro del sector.
-    Promise.allSettled(backgroundLoaders.map((load) => { try { return Promise.allSettled([].concat(load())); } catch { return null; } })).catch(() => {});
+    Promise.allSettled(backgroundLoaders.map(({ loader, delay }) => new Promise((resolve) => setTimeout(() => { try { resolve(Promise.allSettled([].concat(loader()))); } catch { resolve(null); } }, delay)))).catch(() => {});
     assetsPrepared = true;
     renderProgress(preparedProgress, true);
     playerImgs = ACTIVE_SHIP._imgs;

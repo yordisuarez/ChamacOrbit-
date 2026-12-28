@@ -2,7 +2,7 @@
 "use strict";
 
 export function createImageLoader({
-  concurrency = 6,
+  concurrency = 24,
   maxDpr = 2,
 } = {}) {
   const IMG_CACHE = new Map();
@@ -44,10 +44,7 @@ export function createImageLoader({
         _pump();
       };
 
-      img.onload = () => {
-        if (img.decode) img.decode().catch(() => {}).finally(finish);
-        else finish();
-      };
+      img.onload = finish; // no bloquear la cola decodificando cada sprite
       img.onerror = () => {
         console.warn("Image manquante:", src);
         finish();
