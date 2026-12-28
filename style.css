@@ -29756,3 +29756,32 @@ html body #shopOverlay #shopWindowTabs .tabBtn {
   width: auto !important;
   flex: 0 0 auto !important;
 }
+
+/* Tienda mosaico adaptable: todo entra segun el tamano de ventana */
+html body #shopOverlay #shopWindow.gameWindow {
+  width: min(1180px, calc(100vw - 16px)) !important;
+  height: min(760px, calc(100dvh - 16px)) !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+}
+html body #shopOverlay #shopWindowList {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(84px, 13vw, 142px), 1fr)) !important;
+  grid-auto-rows: min-content !important;
+}
+html body #shopOverlay #shopWindowList .shopRow {
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: auto !important;
+}
+html body #shopOverlay #shopWindowList .shopGroupHeader { grid-column: 1 / -1 !important; }
+html body #shopOverlay #shopWindowList .shopRow img {
+  width: clamp(40px, 7vw, 64px) !important;
+  height: clamp(40px, 7vw, 64px) !important;
+}
+html body #shopOverlay #shopWindowPreview { max-height: 34% !important; }
+html body #shopOverlay #shopWindowTabs .tabBtn {
+  padding: 6px clamp(6px, 1.2vw, 14px) !important;
+  font-size: clamp(9px, 1.15vw, 12px) !important;
+}
