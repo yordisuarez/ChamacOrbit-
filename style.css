@@ -29743,3 +29743,16 @@ html body #shopOverlay #shopWindowPreview {
   overflow-y: auto !important;
   touch-action: pan-y !important;
 }
+
+/* Tienda: categorias en fila arriba, correccion fuerte */
+html body #shopOverlay .profileHeaderCard { height: auto !important; max-height: 64px !important; }
+html body #shopOverlay #shopWindowTabs {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  width: 100% !important;
+}
+html body #shopOverlay #shopWindowTabs .tabBtn {
+  width: auto !important;
+  flex: 0 0 auto !important;
+}

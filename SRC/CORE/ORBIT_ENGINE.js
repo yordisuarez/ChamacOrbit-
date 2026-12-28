@@ -45114,6 +45114,7 @@ function drawToast() {
 }
 
 function drawMoveTarget(ox, oy) {
+  return; // sin circulo al hacer clic
   if (!GAME_SETTINGS.moveMarker) return;
   drawMoveTargetMarker(ctx, moveTarget, ox, oy, worldUiScale());
 }
