@@ -29866,3 +29866,30 @@ html body #shopOverlay #shopWindowTabs {
   row-gap: 6px !important;
 }
 html body #shopOverlay #shopWindowTabs .tabBtn { flex: 1 1 auto !important; }
+
+/* Sin imagen de inicio/carga */
+html body .loadingOverlay,
+html body .loadingOverlay.winter,
+html body .loadingOverlay.halloween {
+  background: radial-gradient(circle at 50% 40%, #0a2438, #02050e 70%) !important;
+}
+
+/* Scroll de la tienda: 8 visibles y el resto hacia abajo */
+html body #shopOverlay #shopWindowPanel {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+  min-height: 0 !important;
+}
+html body #shopOverlay .shopLayout {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+}
+html body #shopOverlay #shopWindowList {
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  touch-action: pan-y !important;
+  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior: contain !important;
+  padding-bottom: 12px !important;
+}
