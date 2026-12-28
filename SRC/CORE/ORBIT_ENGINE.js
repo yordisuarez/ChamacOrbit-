@@ -22587,7 +22587,7 @@ function ensurePackLoaded(pack) {
     const jobs = [];
     for (let i = 0; i < pack.frames; i++) {
       const src = `${pack.path}${pack.firstNumber + i}${pack.ext}`;
-      jobs.push(loadImage(src, { priority: false }).then((img) => (pack._imgs[i] = img)));
+      jobs.push(loadImage(src, { priority: true }).then((img) => (pack._imgs[i] = img)));
     }
     // Aegis : le pod de réparation (32 frames) est chargé avec la coque,
     // pour tous les designs (la base est résolue comme pour l'affichage).
@@ -51627,43 +51627,43 @@ async function prepareGameAssets() {
       ensurePackLoaded(ACTIVE_SHIP),
       loadImage(currentMapBackgroundSrc(), { priority: true }),
     ];
-    const backgroundJobs = [];
-    const queueBackground = (items) => { backgroundJobs.push(...items); };
+    const backgroundLoaders = [];
+    const queueBackground = (loader) => { backgroundLoaders.push(loader); };
     for (const entry of rules?.waveBackgrounds || []) {
       if (entry?.src) jobs.push(loadImage(entry.src, { priority: true }));
     }
-    queueBackground(preloadPlayerBulletSprites());
-    queueBackground(preloadPetSprites());
+    queueBackground(() => (preloadPlayerBulletSprites()));
+    queueBackground(() => (preloadPetSprites()));
     // ✅ drones possédés uniquement au boot (le reste en fond) : DÉPART plus
     // rapide, leurs sprites étant déjà là aux premiers virages.
-    queueBackground(collectOwnedDroneSpriteJobs());
+    queueBackground(() => (collectOwnedDroneSpriteJobs()));
     // Les autres bases sont préparées après DÉPART par startGame.
     // Les effets de combat et high-tech sont prêts avant l'entrée en jeu.
-    queueBackground([ensureLaserLoaded(), ensureExplosionLoaded(), ensureShipDamageLoaded(), ensureLaserDamageLoaded()]);
+    queueBackground(() => ([ensureLaserLoaded(), ensureExplosionLoaded(), ensureShipDamageLoaded(), ensureLaserDamageLoaded()]));
     // Icones du dock + FX des techs prets des l'entree (pas de clignotement
     // au premier affichage) : petits fichiers, chargement bloquant.
     try {
-      for (const src of actionDockIconUrls()) queueBackground([loadImage(src)]);
+      for (const src of actionDockIconUrls()) queueBackground(() => ([loadImage(src)]));
     } catch {}
-    queueBackground([ensureShieldShimmerLoaded(), ensureSlowFxLoaded(), ensureIceFxLoaded(), ensureRepairOrbitLoaded()]);
-    queueBackground([ensurePulseFxLoaded(), ensureInstaShieldLoaded(), ensureSmbFxLoaded()]);
+    queueBackground(() => ([ensureShieldShimmerLoaded(), ensureSlowFxLoaded(), ensureIceFxLoaded(), ensureRepairOrbitLoaded()]));
+    queueBackground(() => ([ensurePulseFxLoaded(), ensureInstaShieldLoaded(), ensureSmbFxLoaded()]));
     // Auras tech restaurées après refresh (Energy Leech...) : boucle
     // LIFE_STEAL + volée VOL_DE_VIE prêtes dès l'entrée, sinon l'effet
     // actif met plusieurs secondes à se réafficher image par image.
     try {
-      for (let f = 1; f <= 30; f++) queueBackground([loadImage(`ASSETS/LIFE_STEAL/${f}.png`)]);
-      queueBackground([loadImage("ASSETS/VOL_DE_VIE_EFFET_INVERSE/1.png")]);
+      for (let f = 1; f <= 30; f++) queueBackground(() => ([loadImage(`ASSETS/LIFE_STEAL/${f}.png`)]));
+      queueBackground(() => ([loadImage("ASSETS/VOL_DE_VIE_EFFET_INVERSE/1.png")]));
     } catch {}
-    queueBackground(preloadCollectables());
-    queueBackground(preloadSafeModuleSprites(rules, WORLD));
-    queueBackground(preloadStationSprites(rules));
+    queueBackground(() => (preloadCollectables()));
+    queueBackground(() => (preloadSafeModuleSprites(rules, WORLD)));
+    queueBackground(() => (preloadStationSprites(rules)));
     for (const type of npcTypesForCurrentSector()) {
-      if (NPC_TYPES[type]) queueBackground([ensureNpcLoaded(type)]);
+      if (NPC_TYPES[type]) queueBackground(() => ([ensureNpcLoaded(type)]));
     }
     if (rules?.mode === "zone" && typeof rules.getZonePortals === "function") {
-      for (const portal of rules.getZonePortals(WORLD) || []) queueBackground(preloadPortalSprites(portal));
+      for (const portal of rules.getZonePortals(WORLD) || []) queueBackground(() => (preloadPortalSprites(portal)));
     } else {
-      queueBackground([...preloadPortalSprites(portal), ...preloadPortalSprites(gateReturnPortal)]);
+      queueBackground(() => ([...preloadPortalSprites(portal), ...preloadPortalSprites(gateReturnPortal)]));
     }
     // Tous les lots (y compris les imports de bases) sont enregistres avant
     // de calculer le pourcentage. Les ajouts suivants ne changent pas ce total.
@@ -51674,7 +51674,7 @@ async function prepareGameAssets() {
     }, { freezeTotal: true });
     await Promise.allSettled(jobs);
     // Entrada rapida: el resto sigue en segundo plano ya dentro del sector.
-    Promise.allSettled(backgroundJobs).catch(() => {});
+    Promise.allSettled(backgroundLoaders.map((load) => { try { return Promise.allSettled([].concat(load())); } catch { return null; } })).catch(() => {});
     assetsPrepared = true;
     renderProgress(preparedProgress, true);
     playerImgs = ACTIVE_SHIP._imgs;
