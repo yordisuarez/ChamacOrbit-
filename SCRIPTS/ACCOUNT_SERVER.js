@@ -41,9 +41,11 @@ import { adventClaimableDays, adventParisDate, adventReward, adventToday } from 
 import { SKYLAB_INSTANT_TRANSPORT_COST, SKYLAB_MAX_ROBOTS, SKYLAB_RESOURCE_IDS, SKYLAB_ROBOT_CREDIT_COST, SKYLAB_ROBOT_LIFETIME_MS, SKYLAB_TRANSPORT_COOLDOWN_SEC, canStartSkylabUpgrade, getSkylabModuleDef, isCollectorModule, normalizeSkylabState, skylabRobotCount, skylabStorageCap, tickSkylabState } from "../SRC/DATA/SKYLAB.js";
 import { deployBuiltGalaxyGate, normalizeGalaxyGateState, palladiumExchangeForEnergy, setGalaxyGateMultiplierArmed, spinGalaxyGate } from "../SRC/CORE/GALAXY_GATES.js";
 import { authLink, emailServiceReady, emailTemplate, sendAccountEmail } from "./EMAIL_SERVICE.js";
+import { restoreDbFromSupabase, startDbBackup } from "./DB_BACKUP.js";
 
 const DB_DIR = resolve(process.env.ORBIT_DATA_DIR || resolve(process.cwd(), "SERVER_DATA"));
 const DB_PATH = join(DB_DIR, "orbit.db");
+await restoreDbFromSupabase(DB_PATH);
 
 const FACTIONS = new Set(["mmo", "eic", "vru"]);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
@@ -576,6 +578,7 @@ export function initAccountDb() {
   // au pire la dernière transaction perdue sur coupure de courant).
   try { rawDb.exec("PRAGMA journal_mode = WAL"); } catch {}
   try { rawDb.exec("PRAGMA synchronous = NORMAL"); } catch {}
+  startDbBackup(rawDb, DB_PATH);
   db = guardUsersTable(rawDb);
   let hadEmailVerifiedColumn = false;
   try { hadEmailVerifiedColumn = db.prepare("PRAGMA table_info(users)").all().some(row => row.name === "email_verified_at"); } catch {}
